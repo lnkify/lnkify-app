@@ -2,7 +2,7 @@
 
 <!-- PROJECT Intro -->
 
-![Lnkify](https://user-images.githubusercontent.com/48997634/157104510-21df472c-d0d9-4075-96f1-18aded5905a5.png)
+![lnkify](assets/screenshots/website-home.png)
 
 <div align="center">
 
@@ -26,9 +26,7 @@
 
 <hr />
 
-[](https://user-images.githubusercontent.com/48997634/174793049-67f58409-a449-442f-913c-6a7859a7bf29.png)
-
-**Lnkify is a free-to-use URL Shortener**, that can be easily self-hosted with awesome features like:
+**lnkify is a free-to-use URL shortener** that can be easily self-hosted, with features like:
 
 - 🔗 Shorten URLs with or without an account
 - 🖌️ Custom slugs (back-halfs) on every lnkify
@@ -61,52 +59,60 @@ Here is a sneak peek of the application and it's visuals 😍:
 <table>
   <tr>
     <td colspan="2">
-      <img src="https://user-images.githubusercontent.com/48997634/153762057-3b3792ec-cfd6-4994-ba77-f973b610bac8.png"
-        alt="Dashboard Page" />
+      <img src="assets/screenshots/dashboard.png" alt="Links dashboard" />
       <br />
-      <p align="center">Dashboard Page</p>
+      <p align="center">Links dashboard — search, create, and manage every shortlink</p>
     </td>
   </tr>
   <tr>
     <td>
-      <img src="https://user-images.githubusercontent.com/48997634/153762072-2c1fb032-f987-4587-938b-589886d6f02d.png"
-        alt="Login Screen" />
+      <img src="assets/screenshots/analytics.png" alt="Analytics" />
+      <br />
+      <p align="center">Analytics</p>
+    </td>
+    <td>
+      <img src="assets/screenshots/link-in-bio.png" alt="Link-in-bio" />
+      <br />
+      <p align="center">Link-in-bio pages</p>
+    </td>
+  </tr>
+  <tr>
+    <td>
+      <img src="assets/screenshots/domains.png" alt="Custom domains" />
+      <br />
+      <p align="center">Custom domains</p>
+    </td>
+    <td>
+      <img src="assets/screenshots/webhooks.png" alt="Webhooks" />
+      <br />
+      <p align="center">Webhooks</p>
+    </td>
+  </tr>
+  <tr>
+    <td>
+      <img src="assets/screenshots/api-keys.png" alt="API keys" />
+      <br />
+      <p align="center">API keys</p>
+    </td>
+    <td>
+      <img src="assets/screenshots/settings.png" alt="Settings" />
+      <br />
+      <p align="center">Account settings</p>
+    </td>
+  </tr>
+  <tr>
+    <td>
+      <img src="assets/screenshots/login.png" alt="Login" />
       <br />
       <p align="center">Login</p>
     </td>
     <td>
-      <img src="https://user-images.githubusercontent.com/48997634/153762076-2d353ff0-1269-4d52-a5f8-155a2406c927.png"
-        alt="Signup" />
+      <img src="assets/screenshots/signup.png" alt="Sign up" />
       <br />
-      <p align="center">Signup</p>
-    </td>
-  </tr>
-  <tr>
-    <td>
-      <img src="https://user-images.githubusercontent.com/48997634/153762042-58d55b0d-61cb-4e4e-a702-a46f455d7454.png"
-        alt="Account Page" />
-      <br />
-      <p align="center">Account Page</p>
-    </td>
-    <td>
-      <img src="https://user-images.githubusercontent.com/48997634/153762075-62f5f946-93fa-4777-b663-fd8cfd6eb198.png"
-        alt="Reset Password Screen" />
-      <br />
-      <p align="center">Reset Password</p>
-    </td>
-  </tr>
-  <tr>
-    <td colspan="2">
-      <img src="https://user-images.githubusercontent.com/48997634/153762070-9ce6e657-d1a3-4549-9d8b-245f1470d440.png"
-        alt="Home Page" />
-      <br />
-      <p align="center">Home Page</p>
+      <p align="center">Sign up</p>
     </td>
   </tr>
 </table>
-
-Want to create your own iteration? [View the designs on
-Figma](https://www.figma.com/file/CWmPgKuSWm6dvihp1XXTn1/Lnkify-2?node-id=230%3A427)
 
 <p align="right">(<a href="#top">back to top</a>)</p>
 
@@ -120,10 +126,19 @@ hosted on a custom domain for free caught wind.
 
 ## 🧮 Comparison
 
-Lnkify stacks up well against major URL Shorteners
+How lnkify compares to typical hosted URL shorteners (specifics vary by provider):
 
-![Comparison Table including other free and paid
-shorteners](https://user-images.githubusercontent.com/48997634/174783368-41a35e85-bcda-4d12-adc6-b21a9d3ffc39.png)
+| | lnkify | Typical hosted SaaS |
+|---|:---:|:---:|
+| Open source | ✅ | ❌ |
+| Self-host on your own domain & infra | ✅ | ❌ |
+| Custom domains | ✅ | 💲 paid tier |
+| Click analytics (geo, device, referrer) | ✅ | ✅ |
+| Smart routing rules (country / device / time) | ✅ | ⚠️ varies |
+| GraphQL API + API keys | ✅ | ⚠️ limited / paid |
+| Native MCP server for AI agents | ✅ | ❌ |
+| Bulk import / export | ✅ | ⚠️ varies |
+| No per-seat pricing | ✅ | ❌ |
 
 
 <p align="right">(<a href="#top">back to top</a>)</p>
@@ -232,13 +247,25 @@ enhancements, and open one to suggest your own.
 
 # 📐 Architecture
 
-Here's a diagram explaining exactly how everything fits into place
+lnkify runs as a small set of containers behind Caddy, which terminates TLS and routes each
+hostname to the right service:
 
-<div align="center">
-  <img src="https://user-images.githubusercontent.com/48997634/153762066-548fe751-e681-4af0-8672-0a459895a8b2.png"
-    height="300" />
-  <p>Here's how everything fits into the scene</p>
-</div>
+```
+Browser
+  │
+  ▼
+Caddy (:443, automatic TLS)
+  ├── app.lnkify.io   /graphql*        ──►  server  (Express + Apollo :4000)
+  ├── app.lnkify.io   /*               ──►  app     (dashboard SPA, nginx)
+  ├── lnkify.io       /graphql*, /llms* ─►  server
+  ├── lnkify.io       /<slug>          ──►  server  (302 redirect)
+  ├── mcp.lnkify.io                    ──►  server  (MCP endpoint /mcp)
+  └── docs.lnkify.io                   ──►  docs    (VitePress static site)
+
+server ──► PostgreSQL (state)  +  Redis (optional: rate limits, MCP sessions, idempotency)
+```
+
+See the [Architecture guide](https://docs.lnkify.io/self-hosting/) for the full breakdown.
 
 <!-- CONTRIBUTING -->
 
