@@ -1,0 +1,329 @@
+{
+  "tools": [
+    {
+      "name": "whoami",
+      "description": "Returns the authenticated user's identity.",
+      "inputs": [],
+      "outputDescription": "{ userId: string }",
+      "idempotent": false
+    },
+    {
+      "name": "list_lnkifies",
+      "description": "List all shortlinks owned by the authenticated user.",
+      "inputs": [],
+      "outputDescription": "Array of lnkify objects.",
+      "idempotent": false
+    },
+    {
+      "name": "get_lnkify",
+      "description": "Get a single shortlink by id. Ownership-scoped.",
+      "inputs": [
+        {
+          "name": "id",
+          "type": "string",
+          "required": true,
+          "description": ""
+        }
+      ],
+      "outputDescription": "The lnkify object, or { error: string } on failure.",
+      "idempotent": false
+    },
+    {
+      "name": "create_lnkify",
+      "description": "Create a new shortlink.",
+      "inputs": [
+        {
+          "name": "target",
+          "type": "string (URL)",
+          "required": true,
+          "description": ""
+        },
+        {
+          "name": "slug",
+          "type": "string",
+          "required": false,
+          "description": ""
+        },
+        {
+          "name": "domainId",
+          "type": "string",
+          "required": false,
+          "description": ""
+        },
+        {
+          "name": "rules",
+          "type": "object[]",
+          "required": false,
+          "description": ""
+        }
+      ],
+      "outputDescription": "The created lnkify object, or { error: string } on failure.",
+      "idempotent": true
+    },
+    {
+      "name": "update_lnkifies",
+      "description": "Bulk update shortlinks. Ownership-scoped.",
+      "inputs": [
+        {
+          "name": "inputs",
+          "type": "object[]",
+          "required": true,
+          "description": "Must contain between 1 and 100 items"
+        }
+      ],
+      "outputDescription": "Array of per-item results with ok/error.",
+      "idempotent": true
+    },
+    {
+      "name": "delete_lnkifies",
+      "description": "Bulk delete shortlinks. Ownership-scoped.",
+      "inputs": [
+        {
+          "name": "ids",
+          "type": "string[]",
+          "required": true,
+          "description": "Must contain between 1 and 100 items"
+        }
+      ],
+      "outputDescription": "Array of per-item results with index/id/ok/error.",
+      "idempotent": true
+    },
+    {
+      "name": "get_hit_stats",
+      "description": "Get click analytics for a shortlink. Ownership-scoped.",
+      "inputs": [
+        {
+          "name": "id",
+          "type": "string",
+          "required": true,
+          "description": ""
+        },
+        {
+          "name": "limit",
+          "type": "number",
+          "required": false,
+          "description": "Must contain between 1 and 1000 items"
+        }
+      ],
+      "outputDescription": "{ hitCount: number, hits: [...], byCountry: [...] }",
+      "idempotent": false
+    },
+    {
+      "name": "get_qr_code",
+      "description": "Generate a QR code for a shortlink (SVG, PNG, or data URL).",
+      "inputs": [
+        {
+          "name": "slug",
+          "type": "string",
+          "required": true,
+          "description": ""
+        },
+        {
+          "name": "domainId",
+          "type": "string",
+          "required": false,
+          "description": ""
+        },
+        {
+          "name": "format",
+          "type": "\"svg\", \"png\", \"data\"",
+          "required": false,
+          "description": ""
+        },
+        {
+          "name": "size",
+          "type": "number",
+          "required": false,
+          "description": "Must contain between 64 and 1024 items"
+        },
+        {
+          "name": "ecc",
+          "type": "\"L\", \"M\", \"Q\", \"H\"",
+          "required": false,
+          "description": ""
+        }
+      ],
+      "outputDescription": "Returns the QR code image data and metadata.",
+      "idempotent": false
+    },
+    {
+      "name": "add_domain",
+      "description": "Add a custom domain for branded shortlinks. Requires paid plan.",
+      "inputs": [
+        {
+          "name": "hostname",
+          "type": "string",
+          "required": true,
+          "description": ""
+        }
+      ],
+      "outputDescription": "Returns the created domain with TXT verification token.",
+      "idempotent": true
+    },
+    {
+      "name": "verify_domain",
+      "description": "Verify a custom domain by checking DNS TXT record.",
+      "inputs": [
+        {
+          "name": "id",
+          "type": "string",
+          "required": true,
+          "description": ""
+        }
+      ],
+      "outputDescription": "Returns verification status.",
+      "idempotent": false
+    },
+    {
+      "name": "list_domains",
+      "description": "List all custom domains for the authenticated user.",
+      "inputs": [],
+      "outputDescription": "Returns the user's domains.",
+      "idempotent": false
+    },
+    {
+      "name": "delete_domain",
+      "description": "Delete a custom domain.",
+      "inputs": [
+        {
+          "name": "id",
+          "type": "string",
+          "required": true,
+          "description": ""
+        }
+      ],
+      "outputDescription": "Returns deletion confirmation.",
+      "idempotent": false
+    },
+    {
+      "name": "create_webhook",
+      "description": "Create an outgoing webhook endpoint for link events.",
+      "inputs": [
+        {
+          "name": "url",
+          "type": "string (URL)",
+          "required": true,
+          "description": "Destination URL"
+        },
+        {
+          "name": "events",
+          "type": "(\"link.created\" | \"link.clicked\" | \"bio.viewed\")[]",
+          "required": true,
+          "description": ""
+        }
+      ],
+      "outputDescription": "Returns the created webhook.",
+      "idempotent": true
+    },
+    {
+      "name": "list_webhooks",
+      "description": "List all webhook endpoints for the authenticated user.",
+      "inputs": [],
+      "outputDescription": "Returns the user's webhooks.",
+      "idempotent": false
+    },
+    {
+      "name": "delete_webhook",
+      "description": "Delete a webhook endpoint.",
+      "inputs": [
+        {
+          "name": "id",
+          "type": "string",
+          "required": true,
+          "description": ""
+        }
+      ],
+      "outputDescription": "Returns deletion confirmation.",
+      "idempotent": false
+    },
+    {
+      "name": "create_bio_page",
+      "description": "Create a link-in-bio page.",
+      "inputs": [
+        {
+          "name": "slug",
+          "type": "string",
+          "required": true,
+          "description": ""
+        },
+        {
+          "name": "theme",
+          "type": "string",
+          "required": false,
+          "description": ""
+        },
+        {
+          "name": "title",
+          "type": "string",
+          "required": false,
+          "description": ""
+        }
+      ],
+      "outputDescription": "Returns the created bio page.",
+      "idempotent": true
+    },
+    {
+      "name": "add_bio_link",
+      "description": "Add a link to a bio page.",
+      "inputs": [
+        {
+          "name": "bioPageId",
+          "type": "string",
+          "required": true,
+          "description": ""
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "required": false,
+          "description": ""
+        },
+        {
+          "name": "url",
+          "type": "string",
+          "required": true,
+          "description": ""
+        },
+        {
+          "name": "order",
+          "type": "number",
+          "required": false,
+          "description": ""
+        }
+      ],
+      "outputDescription": "Returns the created bio link.",
+      "idempotent": true
+    },
+    {
+      "name": "list_bio_pages",
+      "description": "List all bio pages for the authenticated user.",
+      "inputs": [],
+      "outputDescription": "Returns the user's bio pages.",
+      "idempotent": false
+    },
+    {
+      "name": "get_subscription",
+      "description": "Get the authenticated user's current subscription details (plan, status, period end).",
+      "inputs": [],
+      "outputDescription": "{ plan: string, status: string, currentPeriodEnd: string, cancelAtPeriodEnd: boolean }",
+      "idempotent": false
+    },
+    {
+      "name": "get_usage",
+      "description": "Get the authenticated user's current billing period usage metrics.",
+      "inputs": [],
+      "outputDescription": "{ linksCreated: number, allowance: number, refillLinks: number, periodStart: string, periodEnd: string }",
+      "idempotent": false
+    }
+  ],
+  "resources": [
+    {
+      "uri": "lnkify://list",
+      "description": "Lists all shortlinks owned by the authenticated user (JSON)."
+    },
+    {
+      "uri": "lnkify://{id}",
+      "description": "Detailed view of a single shortlink including hits and by-country aggregation."
+    }
+  ]
+}

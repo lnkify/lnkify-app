@@ -1,0 +1,355 @@
+name: Docker Image CI
+
+# ---------------------------------------------------------------------------
+# GHCR image origins
+# ---------------------------------------------------------------------------
+# Images pushed to GHCR are built with SaaS defaults (lnkify.io). If you are
+# self-hosting, you must either:
+#
+#   a) Build images locally (the Dockerfiles accept --build-arg overrides), or
+#   b) Set repository variables under Settings > Secrets and variables >
+#      Actions > Variables to override the defaults:
+#
+#        VITE_API_URL          – GraphQL API endpoint
+#        VITE_MCP_URL          – MCP server endpoint
+#        VITE_PUBLIC_BASE_URL  – public base URL (redirects)
+#        VITE_APP_URL          – app subdomain
+#        VITE_DOCS_URL         – docs subdomain
+#
+#   c) Use workflow_dispatch with overrides for a one-off manual build.
+#
+# Repository variables take precedence over SaaS defaults on all events
+# (push, PR, workflow_dispatch). Workflow dispatch inputs take highest
+# precedence.
+# ---------------------------------------------------------------------------
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      vite_api_url:
+        description: 'VITE_API_URL (GraphQL endpoint)'
+        required: false
+        type: string
+        default: ''
+      vite_mcp_url:
+        description: 'VITE_MCP_URL (MCP server)'
+        required: false
+        type: string
+        default: ''
+      vite_public_base_url:
+        description: 'VITE_PUBLIC_BASE_URL (public base)'
+        required: false
+        type: string
+        default: ''
+      vite_app_url:
+        description: 'VITE_APP_URL (app subdomain)'
+        required: false
+        type: string
+        default: ''
+      vite_docs_url:
+        description: 'VITE_DOCS_URL (docs subdomain)'
+        required: false
+        type: string
+        default: ''
+
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  typecheck:
+    permissions:
+      contents: read
+    timeout-minutes: 20
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: "11.2.2"
+
+      - name: Install dependencies (server)
+        run: pnpm install --frozen-lockfile
+        working-directory: server
+
+      - name: Install dependencies (app)
+        run: pnpm install --frozen-lockfile
+        working-directory: app
+
+      # Block CI on HIGH/CRITICAL advisories in PRODUCTION dependencies. Scoped
+      # to --prod so dev/build-only tooling advisories (e.g. esbuild) don't gate
+      # shipped artifacts; tighten the level if policy changes.
+      - name: Dependency audit (server)
+        run: pnpm audit --prod --audit-level high
+        working-directory: server
+
+      - name: Dependency audit (app)
+        run: pnpm audit --prod --audit-level high
+        working-directory: app
+
+      # Audit all dependencies for docs (not --prod) because VitePress and
+      # content-processing plugins are devDependencies; a vulnerability in
+      # the build toolchain still risks the published docs artifact.
+      - name: Dependency audit (docs)
+        run: pnpm audit --audit-level high
+        working-directory: docs
+
+      - name: Typecheck & Lint (server)
+        run: |
+          pnpm run typecheck
+          pnpm run lint
+        working-directory: server
+
+      - name: Typecheck, Lint & Build (app)
+        run: |
+          pnpm run typecheck
+          pnpm run lint
+          pnpm run build
+        working-directory: app
+
+      - name: Install dependencies (docs)
+        run: pnpm install --frozen-lockfile
+        working-directory: docs
+
+      - name: Build docs
+        run: pnpm run build
+        working-directory: docs
+
+      - name: Check codegen staleness
+        run: |
+          pnpm run codegen
+          git diff --exit-code
+        working-directory: server
+
+  test-server:
+    name: Test (server)
+    permissions:
+      contents: read
+    timeout-minutes: 15
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: "11.2.2"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+        working-directory: server
+
+      - name: Run tests
+        run: pnpm test
+        working-directory: server
+
+  test-docs:
+    name: Test (docs)
+    permissions:
+      contents: read
+    timeout-minutes: 15
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: "11.2.2"
+
+      - name: Install dependencies (docs)
+        run: pnpm install --frozen-lockfile
+        working-directory: docs
+
+      - name: Generate reference data
+        run: pnpm run generate
+        working-directory: docs
+
+      - name: Check MCP tool docs match the server
+        run: pnpm run check:mcp
+        working-directory: docs
+
+      - name: Check generated data is committed
+        run: git diff --exit-code
+
+      - name: Build docs
+        run: pnpm run build
+        working-directory: docs
+
+  validate-compose:
+    name: Validate docker compose config
+    permissions:
+      contents: read
+    timeout-minutes: 5
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Create .env with placeholder values
+        run: |
+          cat > .env << 'EOF'
+          POSTGRES_PASSWORD=dummy-validation-password-32+
+          JWT_SECRET=dummy-validation-secret-32-chars+
+          APIKEY_PEPPER=dummy-validation-pepper-32-chars+
+          EOF
+
+      - name: Validate compose config
+        run: docker compose config --quiet
+
+  build-images:
+    name: Build images (no push)
+    permissions:
+      contents: read
+    timeout-minutes: 30
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    needs: [typecheck, test-server, test-docs, validate-compose]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build server
+        uses: docker/build-push-action@v6
+        with:
+          context: ./server
+          push: false
+          cache-from: type=gha,scope=server
+          cache-to: type=gha,scope=server,mode=max
+
+      - name: Build app
+        uses: docker/build-push-action@v6
+        with:
+          context: ./app
+          push: false
+          build-args: |
+            VITE_API_URL=${{ inputs.vite_api_url || vars.VITE_API_URL || 'https://lnkify.io/graphql' }}
+            VITE_MCP_URL=${{ inputs.vite_mcp_url || vars.VITE_MCP_URL || 'https://mcp.lnkify.io' }}
+            VITE_PUBLIC_BASE_URL=${{ inputs.vite_public_base_url || vars.VITE_PUBLIC_BASE_URL || 'https://lnkify.io' }}
+          cache-from: type=gha,scope=app
+          cache-to: type=gha,scope=app,mode=max
+
+      - name: Build docs
+        uses: docker/build-push-action@v6
+        with:
+          context: ./docs
+          push: false
+          cache-from: type=gha,scope=docs
+          cache-to: type=gha,scope=docs,mode=max
+
+  build-and-push:
+    needs: [typecheck, test-server, test-docs, validate-compose]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/'))
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Docker meta for server
+        id: meta-server
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/lnkify/lnkify-app/lnkify-server
+          tags: |
+            type=ref,event=tag
+            type=raw,value=latest,enable=${{ github.ref_type == 'tag' }}
+            type=raw,value=main
+            type=raw,value=edge
+
+      - name: Build and push server
+        uses: docker/build-push-action@v6
+        with:
+          context: ./server
+          push: true
+          tags: ${{ steps.meta-server.outputs.tags }}
+          provenance: true
+          sbom: true
+          cache-from: type=gha,scope=server
+          cache-to: type=gha,scope=server,mode=max
+
+      - name: Docker meta for app
+        id: meta-app
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/lnkify/lnkify-app/lnkify-app
+          tags: |
+            type=ref,event=tag
+            type=raw,value=latest,enable=${{ github.ref_type == 'tag' }}
+            type=raw,value=main
+            type=raw,value=edge
+
+      - name: Build and push app
+        uses: docker/build-push-action@v6
+        with:
+          context: ./app
+          push: true
+          tags: ${{ steps.meta-app.outputs.tags }}
+          provenance: true
+          sbom: true
+          build-args: |
+            VITE_API_URL=${{ inputs.vite_api_url || vars.VITE_API_URL || 'https://lnkify.io/graphql' }}
+            VITE_MCP_URL=${{ inputs.vite_mcp_url || vars.VITE_MCP_URL || 'https://mcp.lnkify.io' }}
+            VITE_PUBLIC_BASE_URL=${{ inputs.vite_public_base_url || vars.VITE_PUBLIC_BASE_URL || 'https://lnkify.io' }}
+          cache-from: type=gha,scope=app
+          cache-to: type=gha,scope=app,mode=max
+
+      - name: Docker meta for docs
+        id: meta-docs
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/lnkify/lnkify-app/lnkify-docs
+          tags: |
+            type=ref,event=tag
+            type=raw,value=latest,enable=${{ github.ref_type == 'tag' }}
+            type=raw,value=main
+            type=raw,value=edge
+
+      - name: Build and push docs
+        uses: docker/build-push-action@v6
+        with:
+          context: ./docs
+          push: true
+          tags: ${{ steps.meta-docs.outputs.tags }}
+          provenance: true
+          sbom: true
+          cache-from: type=gha,scope=docs
+          cache-to: type=gha,scope=docs,mode=max
+
+      - name: Scan images with Trivy
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: ghcr.io/lnkify/lnkify-app/lnkify-server:${{ github.ref_type == 'tag' && 'latest' || 'main' }}
+          format: table
+          exit-code: 1
+          severity: CRITICAL

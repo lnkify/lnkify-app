@@ -1,0 +1,26 @@
+type Query {
+  getLnkifyInfo(id: ID!): lnkify
+  "Server-side paginated + searchable list of the caller's links."
+  lnkifyConnection(skip: Int, take: Int, search: String): LnkifyConnection!
+  "Server-side aggregate analytics over all of the caller's links."
+  lnkifyAnalytics: LnkifyAnalytics!
+}
+
+type LnkifyConnection {
+  items: [lnkify!]!
+  totalCount: Int!
+}
+
+type LnkifyAnalytics {
+  totalLinks: Int!
+  trackedLinks: Int!
+  totalClicks: Int!
+  topLinks: [LnkifyTopItem!]!
+}
+
+type LnkifyTopItem {
+  id: ID!
+  lnkify: String!
+  hostname: String
+  hitCount: Int!
+}

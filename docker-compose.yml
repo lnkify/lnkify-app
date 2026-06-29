@@ -1,0 +1,279 @@
+# ─── Secrets ───────────────────────────────────────────────────────────────────
+# Non-sensitive vars live in a local .env file (see .env.example). Never commit .env.
+#
+# Sensitive secrets are passed via Docker Compose `secrets:` (bind‑mount files),
+# NOT as plain environment variables. Each secret is a file under server/secrets/
+# (see server/secrets/secrets.example for the full list). The server's entrypoint
+# script bridges /run/secrets/* to the env vars the application expects (with
+# fallback to env_file for backward compatibility). Postgres reads its password
+# directly via POSTGRES_PASSWORD_FILE.
+#
+# To rotate a secret: replace the file, then `docker compose up -d --force-recreate`.
+# Secret files are gitignored; the compose file references them by path only.
+# For production multi-tenant deployments consider Docker Swarm or HashiCorp Vault.
+
+name: lnkify
+
+# Cap container log files so they can't fill the disk (10MB x 3 per service).
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    logging: *default-logging
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 128M
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"   # HTTP/3 (QUIC)
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      server:
+        condition: service_healthy
+      app:
+        condition: service_healthy
+      docs:
+        condition: service_healthy
+
+  server:
+    build:
+      context: ./server
+    restart: unless-stopped
+    logging: *default-logging
+    networks:
+      - default
+      - backend
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+    env_file:
+      - path: server/secrets.env
+        required: false
+    secrets:
+      - jwt_secret
+      - apikey_pepper
+      - stripe_secret_key
+      - stripe_webhook_secret
+      - caddy_tls_check_secret
+    environment:
+      STRIPE_SECRET_KEY_FILE: /run/secrets/stripe_secret_key
+      CADDY_TLS_CHECK_SECRET_FILE: /run/secrets/caddy_tls_check_secret
+      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required (set it in .env)}@db:5432/${POSTGRES_DB:-lnkify}?pool_timeout=10&connection_limit=20
+      # Direct connection for `prisma migrate deploy` (run on startup). This
+      # stack talks straight to Postgres, so it mirrors DATABASE_URL.
+      DIRECT_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required (set it in .env)}@db:5432/${POSTGRES_DB:-lnkify}
+      IPREGISTRY_API_KEY: ${IPREGISTRY_API_KEY:-}
+      IP_ANONYMIZE: ${IP_ANONYMIZE:-false}
+      IP_RETENTION_DAYS: ${IP_RETENTION_DAYS:-}
+      MCP_ENABLED: ${MCP_ENABLED:-true}
+      MCP_PATH: ${MCP_PATH:-/mcp}
+      MCP_SESSION_TTL_MS: ${MCP_SESSION_TTL_MS:-}
+      MCP_MAX_SESSIONS: ${MCP_MAX_SESSIONS:-}
+      MCP_MAX_SESSIONS_PER_IDENTITY: ${MCP_MAX_SESSIONS_PER_IDENTITY:-}
+      # Comma-separated resource:action scopes; unset = own-resource defaults.
+      MCP_SCOPES: ${MCP_SCOPES:-}
+      SLUG_CACHE_TTL_MS: ${SLUG_CACHE_TTL_MS:-}
+      SLUG_CACHE_MAX_SIZE: ${SLUG_CACHE_MAX_SIZE:-}
+      AUTH_RATE_LIMIT_WINDOW_MINUTES: ${AUTH_RATE_LIMIT_WINDOW_MINUTES:-}
+      AUTH_RATE_LIMIT_MAX: ${AUTH_RATE_LIMIT_MAX:-}
+      AUTH_RATE_LIMIT_HOUR_WINDOW_MINUTES: ${AUTH_RATE_LIMIT_HOUR_WINDOW_MINUTES:-}
+      AUTH_RATE_LIMIT_HOUR_MAX: ${AUTH_RATE_LIMIT_HOUR_MAX:-}
+      REDIS_URL: ${REDIS_URL:-}
+      # Billing / Stripe (self-disables when STRIPE_SECRET_KEY is unset in secrets.env)
+      STRIPE_PRICE_STARTER_MONTHLY: ${STRIPE_PRICE_STARTER_MONTHLY:-}
+      STRIPE_PRICE_STARTER_ANNUAL: ${STRIPE_PRICE_STARTER_ANNUAL:-}
+      STRIPE_PRICE_PRO_MONTHLY: ${STRIPE_PRICE_PRO_MONTHLY:-}
+      STRIPE_PRICE_PRO_ANNUAL: ${STRIPE_PRICE_PRO_ANNUAL:-}
+      STRIPE_PRICE_REFILL_STARTER: ${STRIPE_PRICE_REFILL_STARTER:-}
+      STRIPE_PRICE_REFILL_PRO: ${STRIPE_PRICE_REFILL_PRO:-}
+      BILLING_SUCCESS_URL: ${BILLING_SUCCESS_URL:-}
+      BILLING_CANCEL_URL: ${BILLING_CANCEL_URL:-}
+      BILLING_GRACE_DAYS: ${BILLING_GRACE_DAYS:-3}
+      BILLING_ENFORCE: ${BILLING_ENFORCE:-false}
+      REQUIRE_AUTH_FOR_CREATE: ${REQUIRE_AUTH_FOR_CREATE:-false}
+      # Public dashboard origin (app. subdomain). Stripe return URLs / upgrade links.
+      APP_URL: ${APP_URL:-https://app.lnkify.io}
+      # Rate limits
+      RATELIMIT_GRAPHQL_PER_MIN: ${RATELIMIT_GRAPHQL_PER_MIN:-120}
+      RATELIMIT_MCP_PER_MIN: ${RATELIMIT_MCP_PER_MIN:-120}
+      RATELIMIT_REDIRECT_PER_MIN: ${RATELIMIT_REDIRECT_PER_MIN:-600}
+      RATELIMIT_BULK_PER_MIN: ${RATELIMIT_BULK_PER_MIN:-10}
+      BULK_MAX_ITEMS: ${BULK_MAX_ITEMS:-100}
+      # Observability / CORS
+      SENTRY_DSN: ${SENTRY_DSN:-}
+      LOG_LEVEL: ${LOG_LEVEL:-}
+      CORS_ORIGIN: ${CORS_ORIGIN:-}
+      # Number of trusted proxy hops in front of the server. Default 1 = the
+      # single Caddy hop, so req.ip is taken from the last X-Forwarded-For entry
+      # (the real client IP) and clients cannot spoof it by prepending their own.
+      # Only raise this if you add more trusted proxies; never use "true" in
+      # production (that trusts the entire, attacker-controlled XFF chain).
+      TRUST_PROXY: ${TRUST_PROXY:-1}
+      # Public origin where short links resolve (apex). Used for QR/short URLs.
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-https://lnkify.io}
+      MCP_PUBLIC_URL: ${MCP_PUBLIC_URL:-https://mcp.lnkify.io}
+      DOCS_URL: ${DOCS_URL:-https://docs.lnkify.io}
+      # Strict per-IP limit for unauthenticated MCP (initialize / cred validation).
+      MCP_INIT_RATE_LIMIT_PER_MIN: ${MCP_INIT_RATE_LIMIT_PER_MIN:-20}
+      # Optional cap on API-key lifetime (days).
+      APIKEY_MAX_TTL_DAYS: ${APIKEY_MAX_TTL_DAYS:-365}
+    # The server logs to stdout (captured by the json-file driver above); no host
+    # bind-mount, which would otherwise create a root-owned ./logs dir.
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:4000/readyz || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Dashboard SPA (app.lnkify.io). Replaces the retired legacy ./client.
+  app:
+    build:
+      context: ./app
+      args:
+        VITE_API_URL: ${VITE_API_URL:-https://lnkify.io/graphql}
+        VITE_MCP_URL: ${VITE_MCP_URL:-https://mcp.lnkify.io}
+        VITE_PUBLIC_BASE_URL: ${VITE_PUBLIC_BASE_URL:-https://lnkify.io}
+    restart: unless-stopped
+    logging: *default-logging
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 64M
+    depends_on:
+      server:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/ || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  docs:
+    build:
+      context: ./docs
+    restart: unless-stopped
+    logging: *default-logging
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 64M
+    healthcheck:
+      # docs runs on unprivileged nginx (port 8080); busybox wget lacks
+      # --spider, so fetch to /dev/null instead.
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8080/ || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    logging: *default-logging
+    networks:
+      - backend
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 256M
+    secrets:
+      - postgres_password
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+      POSTGRES_DB: ${POSTGRES_DB:-lnkify}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-lnkify}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    logging: *default-logging
+    networks:
+      - backend
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 128M
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - redis_data:/data
+
+networks:
+  backend:
+    internal: true
+
+volumes:
+  db-data:
+  redis_data:
+  caddy_data:
+  caddy_config:
+
+secrets:
+  jwt_secret:
+    file: ./server/secrets/jwt_secret.txt
+  apikey_pepper:
+    file: ./server/secrets/apikey_pepper.txt
+  postgres_password:
+    file: ./server/secrets/postgres_password.txt
+  stripe_webhook_secret:
+    file: ./server/secrets/stripe_webhook_secret.txt
+  stripe_secret_key:
+    file: ./server/secrets/stripe_secret_key.txt
+  caddy_tls_check_secret:
+    file: ./server/secrets/caddy_tls_check_secret.txt

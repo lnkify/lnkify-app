@@ -1,0 +1,270 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+datasource db {
+  provider  = "postgresql"
+  // Runtime connection. May point at a transaction pooler (e.g. PgBouncer in
+  // transaction mode) — append ?pgbouncer=true in that case.
+  url       = env("DATABASE_URL")
+  // Direct (session-mode) connection used by `prisma migrate` / `db push`.
+  // Prisma migrations can't run through a transaction pooler, so this must
+  // reach Postgres directly (:5432). Required when running migrations; when
+  // not pooling, set it to the same value as DATABASE_URL.
+  directUrl = env("DIRECT_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Plan {
+  FREE
+  STARTER
+  PRO
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  TRIALING
+  PAST_DUE
+  CANCELED
+  INCOMPLETE
+  INCOMPLETE_EXPIRED
+  UNPAID
+  PAUSED
+}
+
+model Lnkify {
+  id     String  @id @default(cuid())
+  user   User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+  userId String?
+
+  target String
+  lnkify   String
+  enableTracking Boolean @default(true)
+  hitCount Int @default(0)
+
+  title String?
+
+  rules Json?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  Hits      Hits[]
+
+  domainId  String?
+  domain    Domain?          @relation(fields: [domainId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([domainId])
+  @@unique([lnkify, domainId])
+}
+
+model User {
+  id        String   @id @default(cuid())
+  name      String
+  email     String   @unique
+  password  String
+  // Bumped on password reset / forced logout to invalidate all outstanding JWTs.
+  // Tokens embed the version at issue time; resolveUserId rejects stale ones.
+  tokenVersion Int   @default(0)
+  lnkifies     Lnkify[]
+  apiKeys   ApiKey[]
+  subscription Subscription?
+  domains    Domain[]
+  webhooks   Webhook[]
+  bioPages   BioPage[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model ApiKey {
+  id         String    @id @default(cuid())
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId     String
+
+  label      String
+  hashedKey  String    @unique
+  prefix     String
+  last4      String
+
+  lastUsedAt DateTime?
+  expiresAt  DateTime?
+  revokedAt  DateTime?
+
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@index([userId, revokedAt])
+}
+
+model Hits {
+  id                    String  @id @default(cuid())
+  lnkify                  Lnkify    @relation(fields: [lnkifyId], references: [id], onDelete: Cascade)
+  ip                    String
+  type                  String?
+  isp                   String?
+  timezoneName          String?
+  timezoneOffset        Int?
+  timezoneId            String?
+  timezoneAbbreviation  String?
+  locationName          String?
+  locationCity          String?
+  locationPostal        String?
+  locationCountryName   String?
+  locationCountryCode   String?
+  locationContinentName String?
+  locationContinentCode String?
+  browserName           String?
+  browserVersion        String?
+  OSName                String?
+  OSVersion             String?
+  lnkifyId                String
+
+  channel       String?
+  matchedRuleId String?
+  bioLinkId     String?
+
+  createdAt DateTime @default(now())
+
+  @@index([lnkifyId, createdAt])
+  @@index([createdAt])
+}
+
+model Subscription {
+  id                   String             @id @default(cuid())
+  user                 User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId               String             @unique
+  plan                 Plan               @default(FREE)
+  status               SubscriptionStatus @default(ACTIVE)
+
+  stripeCustomerId     String?            @unique
+  stripeSubscriptionId String?            @unique
+  stripePriceId        String?
+
+  currentPeriodStart   DateTime?
+  currentPeriodEnd     DateTime?
+  cancelAtPeriodEnd    Boolean            @default(false)
+
+  anchorDay            Int                @default(1)
+  lastEventAt          DateTime?
+  hasPaid              Boolean            @default(false)
+  hasTrialed           Boolean            @default(false)
+
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+
+  usageMeters          UsageMeter[]
+  autoRefill           AutoRefillSetting?
+
+  @@index([stripeCustomerId])
+}
+
+model UsageMeter {
+  id                String       @id @default(cuid())
+  subscription      Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  subscriptionId    String
+  periodStart       DateTime
+  periodEnd         DateTime
+
+  linksCreated      Int          @default(0)
+  refillLinks       Int          @default(0)
+  refillCount       Int          @default(0)
+  autoRefillSpent   Int          @default(0)
+
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  @@unique([subscriptionId, periodStart])
+  @@index([subscriptionId])
+}
+
+model AutoRefillSetting {
+  id                 String       @id @default(cuid())
+  subscription       Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  subscriptionId     String       @unique
+  enabled            Boolean      @default(false)
+  thresholdPercent   Int          @default(20)
+  refillPackLinks    Int          @default(500)
+  maxMonthlySpend    Int          @default(0)
+  updatedAt          DateTime     @updatedAt
+}
+
+model ProcessedWebhookEvent {
+  id          String   @id @default(cuid())
+  type        String
+  processedAt DateTime @default(now())
+}
+
+model Domain {
+  id          String    @id @default(cuid())
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId      String
+  hostname    String    @unique
+  verified    Boolean   @default(false)
+  verifiedAt  DateTime?
+  sslStatus   String?
+  txtToken    String
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  lnkifies    Lnkify[]
+
+  @@index([userId])
+}
+
+model Webhook {
+  id          String    @id @default(cuid())
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId      String
+  url         String
+  secret      String
+  events      String[]
+  enabled     Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  deliveries  WebhookDelivery[]
+
+  @@index([userId])
+  @@index([userId, enabled])
+}
+
+model WebhookDelivery {
+  id            String    @id @default(cuid())
+  webhook       Webhook   @relation(fields: [webhookId], references: [id], onDelete: Cascade)
+  webhookId     String
+  event         String
+  status        Int       @default(0)
+  response      String?
+  createdAt     DateTime  @default(now())
+
+  @@index([webhookId])
+}
+
+model BioPage {
+  id          String    @id @default(cuid())
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId      String
+  slug        String    @unique
+  theme       String?
+  title       String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  links       BioLink[]
+
+  @@index([userId])
+}
+
+model BioLink {
+  id          String    @id @default(cuid())
+  bioPage     BioPage   @relation(fields: [bioPageId], references: [id], onDelete: Cascade)
+  bioPageId   String
+  label       String?
+  url         String
+  order       Int       @default(0)
+  createdAt   DateTime  @default(now())
+
+  @@index([bioPageId])
+}

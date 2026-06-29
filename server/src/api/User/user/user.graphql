@@ -1,0 +1,9 @@
+type User {
+  id: ID!
+  "Owned shortlinks, newest first. `take` is capped server-side; use `skip` to page."
+  lnkifies(take: Int, skip: Int): [lnkify!]
+  name: String!
+  email: String!
+  createdAt: String!
+  updatedAt: String!
+}

@@ -1,0 +1,24 @@
+{
+  "name": "lnkify-docs",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "packageManager": "pnpm@11.2.2",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "vitepress dev",
+    "build": "vitepress build",
+    "preview": "vitepress preview",
+    "generate": "node scripts/generate-graphql.js && node scripts/generate-env.js && node scripts/generate-mcp.js",
+    "check:mcp": "node scripts/check-mcp-parity.js",
+    "build:full": "pnpm generate && pnpm build"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.1",
+    "graphql": "^16.14.2",
+    "vitepress": "^1.6.0",
+    "vue": "^3.5.0"
+  }
+}

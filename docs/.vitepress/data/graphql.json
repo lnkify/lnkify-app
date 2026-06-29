@@ -1,0 +1,1728 @@
+{
+  "types": [
+    {
+      "name": "ApiKey",
+      "description": "An API key used for programmatic access.",
+      "fields": [
+        {
+          "name": "id",
+          "type": "ID!",
+          "description": "Unique identifier for the API key."
+        },
+        {
+          "name": "label",
+          "type": "String!",
+          "description": "Human-readable label for the key (e.g. 'CI/CD pipeline')."
+        },
+        {
+          "name": "prefix",
+          "type": "String!",
+          "description": "First 8 characters of the key for identification."
+        },
+        {
+          "name": "last4",
+          "type": "String!",
+          "description": "Last 4 characters of the key for verification."
+        },
+        {
+          "name": "lastUsedAt",
+          "type": "String",
+          "description": "ISO 8601 timestamp of when the key was last used."
+        },
+        {
+          "name": "expiresAt",
+          "type": "String",
+          "description": "ISO 8601 timestamp of when the key expires (null = never)."
+        },
+        {
+          "name": "createdAt",
+          "type": "String!",
+          "description": "ISO 8601 timestamp of key creation."
+        }
+      ]
+    },
+    {
+      "name": "CreatedApiKey",
+      "description": "A newly created API key, including the secret (only shown once).",
+      "fields": [
+        {
+          "name": "apiKey",
+          "type": "ApiKey!",
+          "description": "The API key metadata object."
+        },
+        {
+          "name": "secret",
+          "type": "String!",
+          "description": "The full API key secret (only shown once at creation)."
+        }
+      ]
+    },
+    {
+      "name": "AuthPayload",
+      "description": "Authentication response containing a JWT and the user.",
+      "fields": [
+        {
+          "name": "token",
+          "type": "String!",
+          "description": "JWT access token."
+        },
+        {
+          "name": "user",
+          "type": "User!",
+          "description": "The authenticated user."
+        }
+      ]
+    },
+    {
+      "name": "BioPage",
+      "description": "",
+      "fields": [
+        {
+          "name": "id",
+          "type": "ID!",
+          "description": "Unique identifier for the bio page."
+        },
+        {
+          "name": "slug",
+          "type": "String!",
+          "description": "URL slug for the bio page."
+        },
+        {
+          "name": "theme",
+          "type": "String",
+          "description": "Visual theme applied to the page."
+        },
+        {
+          "name": "title",
+          "type": "String",
+          "description": "Display title for the bio page."
+        },
+        {
+          "name": "links",
+          "type": "[BioLink!]!",
+          "description": "List of bio links on this page."
+        },
+        {
+          "name": "createdAt",
+          "type": "String!",
+          "description": "ISO 8601 timestamp of page creation."
+        }
+      ]
+    },
+    {
+      "name": "BioLink",
+      "description": "",
+      "fields": [
+        {
+          "name": "id",
+          "type": "ID!",
+          "description": "Unique identifier for the bio link."
+        },
+        {
+          "name": "label",
+          "type": "String",
+          "description": "Display label for the link."
+        },
+        {
+          "name": "url",
+          "type": "String!",
+          "description": "Destination URL."
+        },
+        {
+          "name": "order",
+          "type": "Int!",
+          "description": "Sort order position on the bio page."
+        }
+      ]
+    },
+    {
+      "name": "Domain",
+      "description": "",
+      "fields": [
+        {
+          "name": "id",
+          "type": "ID!",
+          "description": "Unique identifier for the domain."
+        },
+        {
+          "name": "hostname",
+          "type": "String!",
+          "description": "The custom domain hostname (e.g. 'links.example.com')."
+        },
+        {
+          "name": "verified",
+          "type": "Boolean!",
+          "description": "Whether DNS ownership has been verified."
+        },
+        {
+          "name": "verifiedAt",
+          "type": "String",
+          "description": ""
+        },
+        {
+          "name": "sslStatus",
+          "type": "String",
+          "description": ""
+        },
+        {
+          "name": "txtToken",
+          "type": "String!",
+          "description": ""
+        },
+        {
+          "name": "createdAt",
+          "type": "String!",
+          "description": "ISO 8601 timestamp of domain registration."
+        }
+      ]
+    },
+    {
+      "name": "BulkLnkifyResult",
+      "description": "Result for one item in a bulk create/update operation.",
+      "fields": [
+        {
+          "name": "index",
+          "type": "Int!",
+          "description": "Zero-based index of this item in the input array."
+        },
+        {
+          "name": "ok",
+          "type": "Boolean!",
+          "description": "Whether this item succeeded."
+        },
+        {
+          "name": "lnkify",
+          "type": "lnkify",
+          "description": "The created/updated shortlink (on success)."
+        },
+        {
+          "name": "error",
+          "type": "String",
+          "description": "Error message (on failure)."
+        }
+      ]
+    },
+    {
+      "name": "BulkDeleteResult",
+      "description": "Result for one item in a bulk delete operation.",
+      "fields": [
+        {
+          "name": "index",
+          "type": "Int!",
+          "description": "Zero-based index of this item in the input array."
+        },
+        {
+          "name": "id",
+          "type": "ID!",
+          "description": "The ID of the shortlink that was deleted."
+        },
+        {
+          "name": "ok",
+          "type": "Boolean!",
+          "description": "Whether this item succeeded."
+        },
+        {
+          "name": "error",
+          "type": "String",
+          "description": "Error message (on failure)."
+        }
+      ]
+    },
+    {
+      "name": "lnkify",
+      "description": "A shortened URL (shortlink).",
+      "fields": [
+        {
+          "name": "id",
+          "type": "ID!",
+          "description": "Unique identifier for the shortlink."
+        },
+        {
+          "name": "user",
+          "type": "User",
+          "description": "The user who owns this shortlink."
+        },
+        {
+          "name": "target",
+          "type": "String!",
+          "description": "The destination URL that this shortlink redirects to."
+        },
+        {
+          "name": "lnkify",
+          "type": "String!",
+          "description": "The short slug (the part after the / in the URL)."
+        },
+        {
+          "name": "hits",
+          "type": "[hit]",
+          "description": "List of click/redirect events for this shortlink."
+        },
+        {
+          "name": "hitCount",
+          "type": "Int!",
+          "description": "Total number of clicks/redirects."
+        },
+        {
+          "name": "title",
+          "type": "String",
+          "description": "Optional display title for the shortlink."
+        },
+        {
+          "name": "enableTracking",
+          "type": "Boolean!",
+          "description": "Whether click tracking is enabled for this shortlink."
+        },
+        {
+          "name": "byCountryGraph",
+          "type": "[byCountryGraphItem]",
+          "description": "Hit counts broken down by country."
+        },
+        {
+          "name": "byChannel",
+          "type": "[byChannelItem]",
+          "description": ""
+        },
+        {
+          "name": "createdAt",
+          "type": "String!",
+          "description": "ISO 8601 timestamp of when the shortlink was created."
+        },
+        {
+          "name": "updatedAt",
+          "type": "String!",
+          "description": "ISO 8601 timestamp of when the shortlink was last updated."
+        },
+        {
+          "name": "domain",
+          "type": "Domain",
+          "description": ""
+        },
+        {
+          "name": "qrCode",
+          "type": "String",
+          "description": ""
+        },
+        {
+          "name": "rules",
+          "type": "[LinkRule!]",
+          "description": ""
+        }
+      ]
+    },
+    {
+      "name": "LinkRule",
+      "description": "",
+      "fields": [
+        {
+          "name": "type",
+          "type": "String!",
+          "description": ""
+        },
+        {
+          "name": "value",
+          "type": "String!",
+          "description": ""
+        },
+        {
+          "name": "target",
+          "type": "String!",
+          "description": ""
+        }
+      ]
+    },
+    {
+      "name": "byChannelItem",
+      "description": "",
+      "fields": [
+        {
+          "name": "channel",
+          "type": "String",
+          "description": ""
+        },
+        {
+          "name": "count",
+          "type": "Int!",
+          "description": ""
+        }
+      ]
+    },
+    {
+      "name": "byCountryGraphItem",
+      "description": "Hit count aggregated by country for a shortlink.",
+      "fields": [
+        {
+          "name": "country",
+          "type": "country",
+          "description": "Country information."
+        },
+        {
+          "name": "count",
+          "type": "Int!",
+          "description": "Number of hits from this country."
+        }
+      ]
+    },
+    {
+      "name": "Subscription",
+      "description": "",
+      "fields": [
+        {
+          "name": "id",
+          "type": "ID!",
+          "description": ""
+        },
+        {
+          "name": "plan",
+          "type": "Plan!",
+          "description": "Current plan tier (FREE, STARTER, PRO)."
+        },
+        {
+          "name": "status",
+          "type": "SubscriptionStatus!",
+          "description": "Subscription status (active, past_due, canceled, etc.)."
+        },
+        {
+          "name": "currentPeriodStart",
+          "type": "String",
+          "description": ""
+        },
+        {
+          "name": "currentPeriodEnd",
+          "type": "String",
+          "description": "ISO 8601 timestamp when the current billing period ends."
+        },
+        {
+          "name": "cancelAtPeriodEnd",
+          "type": "Boolean!",
+          "description": "Whether the subscription will cancel at period end."
+        },
+        {
+          "name": "anchorDay",
+          "type": "Int!",
+          "description": ""
+        }
+      ]
+    },
+    {
+      "name": "UsageMeter",
+      "description": "",
+      "fields": [
+        {
+          "name": "periodStart",
+          "type": "String!",
+          "description": "ISO 8601 timestamp when the current usage period started."
+        },
+        {
+          "name": "periodEnd",
+          "type": "String!",
+          "description": "ISO 8601 timestamp when the current usage period ends."
+        },
+        {
+          "name": "linksCreated",
+          "type": "Int!",
+          "description": "Number of links created in the current billing period."
+        },
+        {
+          "name": "refillLinks",
+          "type": "Int!",
+          "description": "Number of additional links purchased via auto-refill this period."
+        },
+        {
+          "name": "allowance",
+          "type": "Int!",
+          "description": "Maximum links allowed in the current billing period (null = unlimited)."
+        }
+      ]
+    },
+    {
+      "name": "AutoRefillSetting",
+      "description": "",
+      "fields": [
+        {
+          "name": "enabled",
+          "type": "Boolean!",
+          "description": "Whether auto-refill is turned on for this subscription."
+        },
+        {
+          "name": "thresholdPercent",
+          "type": "Int!",
+          "description": "Usage percentage (0-100) that triggers an auto-refill purchase."
+        },
+        {
+          "name": "refillPackLinks",
+          "type": "Int!",
+          "description": "Number of links to purchase per auto-refill pack."
+        },
+        {
+          "name": "maxMonthlySpend",
+          "type": "Int!",
+          "description": "Maximum monthly spend cap in USD cents for auto-refill."
+        }
+      ]
+    },
+    {
+      "name": "BillingPlan",
+      "description": "",
+      "fields": [
+        {
+          "name": "plan",
+          "type": "Plan!",
+          "description": "Plan identifier (FREE, STARTER, PRO)."
+        },
+        {
+          "name": "interval",
+          "type": "String!",
+          "description": "Billing interval (MONTHLY or ANNUAL)."
+        },
+        {
+          "name": "priceId",
+          "type": "String",
+          "description": "Stripe price ID for the plan and interval combination."
+        },
+        {
+          "name": "displayPrice",
+          "type": "String!",
+          "description": "Formatted price string (e.g. '$19')."
+        },
+        {
+          "name": "displayPerMonth",
+          "type": "String!",
+          "description": "Formatted price per month string (e.g. '$19/mo')."
+        },
+        {
+          "name": "yearlyTotal",
+          "type": "String",
+          "description": "Formatted yearly total for annual plans (e.g. '$228/year')."
+        },
+        {
+          "name": "links",
+          "type": "Int!",
+          "description": "Number of links included per billing period."
+        },
+        {
+          "name": "description",
+          "type": "String!",
+          "description": "Plan description text."
+        },
+        {
+          "name": "features",
+          "type": "[String!]!",
+          "description": "Array of feature strings included in the plan."
+        }
+      ]
+    },
+    {
+      "name": "CheckoutSessionResult",
+      "description": "",
+      "fields": [
+        {
+          "name": "url",
+          "type": "String!",
+          "description": ""
+        }
+      ]
+    },
+    {
+      "name": "PortalSessionResult",
+      "description": "",
+      "fields": [
+        {
+          "name": "url",
+          "type": "String!",
+          "description": ""
+        }
+      ]
+    },
+    {
+      "name": "LnkifyConnection",
+      "description": "",
+      "fields": [
+        {
+          "name": "items",
+          "type": "[lnkify!]!",
+          "description": ""
+        },
+        {
+          "name": "totalCount",
+          "type": "Int!",
+          "description": ""
+        }
+      ]
+    },
+    {
+      "name": "LnkifyAnalytics",
+      "description": "",
+      "fields": [
+        {
+          "name": "totalLinks",
+          "type": "Int!",
+          "description": ""
+        },
+        {
+          "name": "trackedLinks",
+          "type": "Int!",
+          "description": ""
+        },
+        {
+          "name": "totalClicks",
+          "type": "Int!",
+          "description": ""
+        },
+        {
+          "name": "topLinks",
+          "type": "[LnkifyTopItem!]!",
+          "description": ""
+        }
+      ]
+    },
+    {
+      "name": "LnkifyTopItem",
+      "description": "",
+      "fields": [
+        {
+          "name": "id",
+          "type": "ID!",
+          "description": ""
+        },
+        {
+          "name": "lnkify",
+          "type": "String!",
+          "description": ""
+        },
+        {
+          "name": "hostname",
+          "type": "String",
+          "description": ""
+        },
+        {
+          "name": "hitCount",
+          "type": "Int!",
+          "description": ""
+        }
+      ]
+    },
+    {
+      "name": "User",
+      "description": "A registered user account.",
+      "fields": [
+        {
+          "name": "id",
+          "type": "ID!",
+          "description": "Unique identifier for the user."
+        },
+        {
+          "name": "lnkifies",
+          "type": "[lnkify!]",
+          "description": "List of shortlinks owned by this user."
+        },
+        {
+          "name": "name",
+          "type": "String!",
+          "description": "Display name of the user."
+        },
+        {
+          "name": "email",
+          "type": "String!",
+          "description": "Email address of the user."
+        },
+        {
+          "name": "createdAt",
+          "type": "String!",
+          "description": "ISO 8601 timestamp of account creation."
+        },
+        {
+          "name": "updatedAt",
+          "type": "String!",
+          "description": "ISO 8601 timestamp of last profile update."
+        }
+      ]
+    },
+    {
+      "name": "Webhook",
+      "description": "",
+      "fields": [
+        {
+          "name": "id",
+          "type": "ID!",
+          "description": "Unique identifier for the webhook."
+        },
+        {
+          "name": "url",
+          "type": "String!",
+          "description": "Destination URL that receives POST events."
+        },
+        {
+          "name": "events",
+          "type": "[String!]!",
+          "description": "Array of event types this webhook subscribes to."
+        },
+        {
+          "name": "enabled",
+          "type": "Boolean!",
+          "description": ""
+        },
+        {
+          "name": "createdAt",
+          "type": "String!",
+          "description": "ISO 8601 timestamp of webhook creation."
+        }
+      ]
+    },
+    {
+      "name": "WebhookDelivery",
+      "description": "",
+      "fields": [
+        {
+          "name": "id",
+          "type": "ID!",
+          "description": "Unique identifier for the delivery attempt."
+        },
+        {
+          "name": "event",
+          "type": "String!",
+          "description": "Event type that triggered the delivery."
+        },
+        {
+          "name": "status",
+          "type": "Int!",
+          "description": "HTTP status code returned by the endpoint."
+        },
+        {
+          "name": "response",
+          "type": "String",
+          "description": ""
+        },
+        {
+          "name": "createdAt",
+          "type": "String!",
+          "description": ""
+        }
+      ]
+    },
+    {
+      "name": "hit",
+      "description": "A single click/redirect event recorded for a shortlink.",
+      "fields": [
+        {
+          "name": "id",
+          "type": "ID!",
+          "description": "Unique identifier for the hit event."
+        },
+        {
+          "name": "lnkify",
+          "type": "lnkify",
+          "description": "The shortlink that was clicked."
+        },
+        {
+          "name": "ip",
+          "type": "String",
+          "description": "IP address of the visitor (anonymized)."
+        },
+        {
+          "name": "type",
+          "type": "String",
+          "description": "Connection type (e.g. residential, business)."
+        },
+        {
+          "name": "isp",
+          "type": "String",
+          "description": "Internet Service Provider name."
+        },
+        {
+          "name": "timezone",
+          "type": "timezone",
+          "description": "Timezone information of the visitor."
+        },
+        {
+          "name": "location",
+          "type": "location",
+          "description": "Geographic location of the visitor."
+        },
+        {
+          "name": "browser",
+          "type": "browser",
+          "description": "Browser name and version."
+        },
+        {
+          "name": "os",
+          "type": "os",
+          "description": "Operating system name and version."
+        },
+        {
+          "name": "channel",
+          "type": "String",
+          "description": ""
+        },
+        {
+          "name": "matchedRuleId",
+          "type": "String",
+          "description": ""
+        },
+        {
+          "name": "bioLinkId",
+          "type": "String",
+          "description": ""
+        },
+        {
+          "name": "createdAt",
+          "type": "String",
+          "description": "ISO 8601 timestamp of the hit event."
+        },
+        {
+          "name": "updatedAt",
+          "type": "String",
+          "description": "ISO 8601 timestamp of the last update."
+        }
+      ]
+    },
+    {
+      "name": "timezone",
+      "description": "Timezone information from IP geolocation.",
+      "fields": [
+        {
+          "name": "name",
+          "type": "String",
+          "description": "Timezone name (e.g. America/New_York)."
+        },
+        {
+          "name": "offset",
+          "type": "Int",
+          "description": "UTC offset in seconds."
+        },
+        {
+          "name": "id",
+          "type": "String",
+          "description": "Timezone identifier."
+        },
+        {
+          "name": "abbreviation",
+          "type": "String",
+          "description": "Timezone abbreviation (e.g. EST)."
+        }
+      ]
+    },
+    {
+      "name": "location",
+      "description": "Location information from IP geolocation.",
+      "fields": [
+        {
+          "name": "name",
+          "type": "String",
+          "description": "Location name."
+        },
+        {
+          "name": "city",
+          "type": "String",
+          "description": "City name."
+        },
+        {
+          "name": "postal",
+          "type": "String",
+          "description": "Postal/ZIP code."
+        },
+        {
+          "name": "country",
+          "type": "country",
+          "description": "Country information."
+        },
+        {
+          "name": "continent",
+          "type": "continent",
+          "description": "Continent information."
+        }
+      ]
+    },
+    {
+      "name": "country",
+      "description": "Country information from IP geolocation.",
+      "fields": [
+        {
+          "name": "name",
+          "type": "String",
+          "description": "Country name (e.g. United States)."
+        },
+        {
+          "name": "code",
+          "type": "String",
+          "description": "ISO 3166-1 alpha-2 country code (e.g. US)."
+        }
+      ]
+    },
+    {
+      "name": "continent",
+      "description": "Continent information from IP geolocation.",
+      "fields": [
+        {
+          "name": "name",
+          "type": "String",
+          "description": "Continent name (e.g. North America)."
+        },
+        {
+          "name": "code",
+          "type": "String",
+          "description": "Continent code (e.g. NA)."
+        }
+      ]
+    },
+    {
+      "name": "browser",
+      "description": "Browser information extracted from the user agent.",
+      "fields": [
+        {
+          "name": "name",
+          "type": "String",
+          "description": "Browser name (e.g. Chrome)."
+        },
+        {
+          "name": "version",
+          "type": "String",
+          "description": "Browser version string."
+        }
+      ]
+    },
+    {
+      "name": "os",
+      "description": "Operating system information extracted from the user agent.",
+      "fields": [
+        {
+          "name": "name",
+          "type": "String",
+          "description": "Operating system name (e.g. macOS)."
+        },
+        {
+          "name": "version",
+          "type": "String",
+          "description": "OS version string."
+        }
+      ]
+    }
+  ],
+  "inputs": [
+    {
+      "name": "CreateBioPageInput",
+      "description": "",
+      "fields": [
+        {
+          "name": "slug",
+          "type": "String!",
+          "description": ""
+        },
+        {
+          "name": "theme",
+          "type": "String",
+          "description": ""
+        },
+        {
+          "name": "title",
+          "type": "String",
+          "description": ""
+        }
+      ]
+    },
+    {
+      "name": "UpdateBioPageInput",
+      "description": "",
+      "fields": [
+        {
+          "name": "theme",
+          "type": "String",
+          "description": ""
+        },
+        {
+          "name": "title",
+          "type": "String",
+          "description": ""
+        }
+      ]
+    },
+    {
+      "name": "AddBioLinkInput",
+      "description": "",
+      "fields": [
+        {
+          "name": "label",
+          "type": "String",
+          "description": ""
+        },
+        {
+          "name": "url",
+          "type": "String!",
+          "description": ""
+        },
+        {
+          "name": "order",
+          "type": "Int",
+          "description": ""
+        }
+      ]
+    },
+    {
+      "name": "UpdateBioLinkInput",
+      "description": "",
+      "fields": [
+        {
+          "name": "label",
+          "type": "String",
+          "description": ""
+        },
+        {
+          "name": "url",
+          "type": "String",
+          "description": ""
+        },
+        {
+          "name": "order",
+          "type": "Int",
+          "description": ""
+        }
+      ]
+    },
+    {
+      "name": "CreateLnkifyInput",
+      "description": "Input fields for creating a single shortlink in a bulk operation.",
+      "fields": [
+        {
+          "name": "target",
+          "type": "String!",
+          "description": "Destination URL (required)."
+        },
+        {
+          "name": "lnkify",
+          "type": "String",
+          "description": "Custom slug (optional, auto-generated if omitted)."
+        },
+        {
+          "name": "title",
+          "type": "String",
+          "description": "Display title for the shortlink."
+        },
+        {
+          "name": "enableTracking",
+          "type": "Boolean",
+          "description": "Whether to enable click tracking."
+        },
+        {
+          "name": "domainId",
+          "type": "String",
+          "description": ""
+        },
+        {
+          "name": "rules",
+          "type": "[LinkRuleInput!]",
+          "description": ""
+        }
+      ]
+    },
+    {
+      "name": "UpdateLnkifyInput",
+      "description": "Input fields for updating a single shortlink in a bulk operation.",
+      "fields": [
+        {
+          "name": "id",
+          "type": "ID!",
+          "description": "ID of the shortlink to update (required)."
+        },
+        {
+          "name": "target",
+          "type": "String",
+          "description": "New destination URL."
+        },
+        {
+          "name": "title",
+          "type": "String",
+          "description": "New display title."
+        },
+        {
+          "name": "enableTracking",
+          "type": "Boolean",
+          "description": "Whether to enable click tracking."
+        },
+        {
+          "name": "rules",
+          "type": "[LinkRuleInput!]",
+          "description": ""
+        }
+      ]
+    },
+    {
+      "name": "LinkRuleInput",
+      "description": "",
+      "fields": [
+        {
+          "name": "type",
+          "type": "String!",
+          "description": ""
+        },
+        {
+          "name": "value",
+          "type": "String!",
+          "description": ""
+        },
+        {
+          "name": "target",
+          "type": "String!",
+          "description": ""
+        }
+      ]
+    },
+    {
+      "name": "UpdateAutoRefillInput",
+      "description": "",
+      "fields": [
+        {
+          "name": "enabled",
+          "type": "Boolean!",
+          "description": ""
+        },
+        {
+          "name": "thresholdPercent",
+          "type": "Int",
+          "description": ""
+        },
+        {
+          "name": "refillPackLinks",
+          "type": "Int",
+          "description": ""
+        },
+        {
+          "name": "maxMonthlySpend",
+          "type": "Int",
+          "description": ""
+        }
+      ]
+    },
+    {
+      "name": "CreateWebhookInput",
+      "description": "",
+      "fields": [
+        {
+          "name": "url",
+          "type": "String!",
+          "description": ""
+        },
+        {
+          "name": "events",
+          "type": "[String!]!",
+          "description": ""
+        }
+      ]
+    },
+    {
+      "name": "UpdateWebhookInput",
+      "description": "",
+      "fields": [
+        {
+          "name": "url",
+          "type": "String",
+          "description": ""
+        },
+        {
+          "name": "events",
+          "type": "[String!]",
+          "description": ""
+        },
+        {
+          "name": "enabled",
+          "type": "Boolean",
+          "description": ""
+        }
+      ]
+    }
+  ],
+  "enums": [
+    {
+      "name": "Plan",
+      "description": "",
+      "values": [
+        {
+          "name": "FREE",
+          "description": ""
+        },
+        {
+          "name": "STARTER",
+          "description": ""
+        },
+        {
+          "name": "PRO",
+          "description": ""
+        }
+      ]
+    },
+    {
+      "name": "SubscriptionStatus",
+      "description": "",
+      "values": [
+        {
+          "name": "ACTIVE",
+          "description": ""
+        },
+        {
+          "name": "TRIALING",
+          "description": ""
+        },
+        {
+          "name": "PAST_DUE",
+          "description": ""
+        },
+        {
+          "name": "CANCELED",
+          "description": ""
+        },
+        {
+          "name": "INCOMPLETE",
+          "description": ""
+        },
+        {
+          "name": "INCOMPLETE_EXPIRED",
+          "description": ""
+        },
+        {
+          "name": "UNPAID",
+          "description": ""
+        },
+        {
+          "name": "PAUSED",
+          "description": ""
+        }
+      ]
+    }
+  ],
+  "queries": [
+    {
+      "name": "getApiKeys",
+      "description": "List all API keys for the authenticated user.",
+      "returnType": "[ApiKey!]!",
+      "args": []
+    },
+    {
+      "name": "bioPages",
+      "description": "",
+      "returnType": "[BioPage!]!",
+      "args": []
+    },
+    {
+      "name": "bioPage",
+      "description": "",
+      "returnType": "BioPage",
+      "args": [
+        {
+          "name": "slug",
+          "type": "String!",
+          "description": ""
+        }
+      ]
+    },
+    {
+      "name": "domains",
+      "description": "",
+      "returnType": "[Domain!]!",
+      "args": []
+    },
+    {
+      "name": "targetUrl",
+      "description": "Resolve a slug to its destination URL. Pass `hostname` to resolve a link on a verified custom domain; omit it for the default apex.",
+      "returnType": "String",
+      "args": [
+        {
+          "name": "lnkify",
+          "type": "String!",
+          "description": "The shortlink slug to resolve."
+        },
+        {
+          "name": "hostname",
+          "type": "String",
+          "description": "Optional custom domain hostname."
+        }
+      ]
+    },
+    {
+      "name": "getTargetByLnkify",
+      "description": "Resolve a shortlink slug to its target URL.",
+      "returnType": "String",
+      "args": [
+        {
+          "name": "lnkify",
+          "type": "String!",
+          "description": "The shortlink slug to resolve."
+        },
+        {
+          "name": "hostname",
+          "type": "String",
+          "description": ""
+        }
+      ]
+    },
+    {
+      "name": "meSub",
+      "description": "Get the authenticated user's current subscription details.",
+      "returnType": "Subscription",
+      "args": []
+    },
+    {
+      "name": "meUsage",
+      "description": "Get the authenticated user's current billing period usage.",
+      "returnType": "UsageMeter",
+      "args": []
+    },
+    {
+      "name": "meAutoRefill",
+      "description": "Get the authenticated user's auto-refill settings.",
+      "returnType": "AutoRefillSetting",
+      "args": []
+    },
+    {
+      "name": "plans",
+      "description": "List all available billing plans.",
+      "returnType": "[BillingPlan!]!",
+      "args": []
+    },
+    {
+      "name": "getUserInfo",
+      "description": "Get the authenticated user's profile.",
+      "returnType": "User",
+      "args": []
+    },
+    {
+      "name": "getLnkifyInfo",
+      "description": "Get a single shortlink by its ID.",
+      "returnType": "lnkify",
+      "args": [
+        {
+          "name": "id",
+          "type": "ID!",
+          "description": "ID of the shortlink to fetch."
+        }
+      ]
+    },
+    {
+      "name": "lnkifyConnection",
+      "description": "Paginated list of shortlinks owned by the authenticated user, with optional search and total count.",
+      "returnType": "LnkifyConnection!",
+      "args": [
+        {
+          "name": "skip",
+          "type": "Int",
+          "description": "Number of items to skip (for pagination)."
+        },
+        {
+          "name": "take",
+          "type": "Int",
+          "description": "Number of items to return (max 100)."
+        },
+        {
+          "name": "search",
+          "type": "String",
+          "description": "Free-text search across slug, target URL, and title."
+        }
+      ]
+    },
+    {
+      "name": "lnkifyAnalytics",
+      "description": "Aggregate analytics across all links owned by the authenticated user (totals and top links).",
+      "returnType": "LnkifyAnalytics!",
+      "args": []
+    },
+    {
+      "name": "webhooks",
+      "description": "",
+      "returnType": "[Webhook!]!",
+      "args": []
+    },
+    {
+      "name": "webhookDeliveries",
+      "description": "",
+      "returnType": "[WebhookDelivery!]!",
+      "args": [
+        {
+          "name": "webhookId",
+          "type": "ID!",
+          "description": ""
+        }
+      ]
+    },
+    {
+      "name": "hit",
+      "description": "Get a single hit/click event by its ID.",
+      "returnType": "hit",
+      "args": [
+        {
+          "name": "id",
+          "type": "ID!",
+          "description": "ID of the hit event to fetch."
+        }
+      ]
+    },
+    {
+      "name": "ping",
+      "description": "Health check endpoint. Returns 'pong'.",
+      "returnType": "String!",
+      "args": []
+    }
+  ],
+  "mutations": [
+    {
+      "name": "createApiKey",
+      "description": "Create a new API key. The secret is only returned once.",
+      "returnType": "CreatedApiKey!",
+      "args": [
+        {
+          "name": "label",
+          "type": "String!",
+          "description": "Human-readable label for the key (required)."
+        },
+        {
+          "name": "expiresAt",
+          "type": "String",
+          "description": "ISO 8601 timestamp when the key should expire (optional)."
+        }
+      ]
+    },
+    {
+      "name": "revokeApiKey",
+      "description": "Revoke an API key by its ID. Returns true on success.",
+      "returnType": "Boolean!",
+      "args": [
+        {
+          "name": "id",
+          "type": "ID!",
+          "description": "ID of the API key to revoke."
+        }
+      ]
+    },
+    {
+      "name": "createBioPage",
+      "description": "",
+      "returnType": "BioPage!",
+      "args": [
+        {
+          "name": "input",
+          "type": "CreateBioPageInput!",
+          "description": ""
+        }
+      ]
+    },
+    {
+      "name": "updateBioPage",
+      "description": "",
+      "returnType": "BioPage!",
+      "args": [
+        {
+          "name": "id",
+          "type": "ID!",
+          "description": ""
+        },
+        {
+          "name": "input",
+          "type": "UpdateBioPageInput!",
+          "description": ""
+        }
+      ]
+    },
+    {
+      "name": "addBioLink",
+      "description": "",
+      "returnType": "BioLink!",
+      "args": [
+        {
+          "name": "bioPageId",
+          "type": "ID!",
+          "description": ""
+        },
+        {
+          "name": "input",
+          "type": "AddBioLinkInput!",
+          "description": ""
+        }
+      ]
+    },
+    {
+      "name": "updateBioLink",
+      "description": "",
+      "returnType": "BioLink!",
+      "args": [
+        {
+          "name": "id",
+          "type": "ID!",
+          "description": ""
+        },
+        {
+          "name": "input",
+          "type": "UpdateBioLinkInput!",
+          "description": ""
+        }
+      ]
+    },
+    {
+      "name": "deleteBioLink",
+      "description": "",
+      "returnType": "Boolean!",
+      "args": [
+        {
+          "name": "id",
+          "type": "ID!",
+          "description": ""
+        }
+      ]
+    },
+    {
+      "name": "deleteBioPage",
+      "description": "",
+      "returnType": "Boolean!",
+      "args": [
+        {
+          "name": "id",
+          "type": "ID!",
+          "description": ""
+        }
+      ]
+    },
+    {
+      "name": "addDomain",
+      "description": "",
+      "returnType": "Domain!",
+      "args": [
+        {
+          "name": "hostname",
+          "type": "String!",
+          "description": ""
+        }
+      ]
+    },
+    {
+      "name": "verifyDomain",
+      "description": "",
+      "returnType": "Domain!",
+      "args": [
+        {
+          "name": "id",
+          "type": "ID!",
+          "description": ""
+        }
+      ]
+    },
+    {
+      "name": "deleteDomain",
+      "description": "",
+      "returnType": "Boolean!",
+      "args": [
+        {
+          "name": "id",
+          "type": "ID!",
+          "description": ""
+        }
+      ]
+    },
+    {
+      "name": "createLnkifies",
+      "description": "Bulk-create multiple shortlinks. Returns a result for each input.",
+      "returnType": "[BulkLnkifyResult!]!",
+      "args": [
+        {
+          "name": "inputs",
+          "type": "[CreateLnkifyInput!]!",
+          "description": "Array of CreateLnkifyInput objects."
+        }
+      ]
+    },
+    {
+      "name": "updateLnkifies",
+      "description": "Bulk-update multiple shortlinks. Returns a result for each input.",
+      "returnType": "[BulkLnkifyResult!]!",
+      "args": [
+        {
+          "name": "inputs",
+          "type": "[UpdateLnkifyInput!]!",
+          "description": "Array of UpdateLnkifyInput objects."
+        }
+      ]
+    },
+    {
+      "name": "deleteLnkifies",
+      "description": "Bulk-delete multiple shortlinks by ID. Returns a result for each ID.",
+      "returnType": "[BulkDeleteResult!]!",
+      "args": [
+        {
+          "name": "ids",
+          "type": "[ID!]!",
+          "description": "Array of shortlink IDs to delete."
+        }
+      ]
+    },
+    {
+      "name": "createLnkify",
+      "description": "Create a single shortlink. Returns the generated slug.",
+      "returnType": "String!",
+      "args": [
+        {
+          "name": "lnkify",
+          "type": "String",
+          "description": "Custom slug (optional, auto-generated if omitted)."
+        },
+        {
+          "name": "title",
+          "type": "String",
+          "description": "Display title for the shortlink."
+        },
+        {
+          "name": "target",
+          "type": "String!",
+          "description": "Destination URL (required)."
+        },
+        {
+          "name": "enableTracking",
+          "type": "Boolean",
+          "description": "Whether to enable click tracking."
+        },
+        {
+          "name": "domainId",
+          "type": "String",
+          "description": ""
+        },
+        {
+          "name": "rules",
+          "type": "[LinkRuleInput!]",
+          "description": ""
+        }
+      ]
+    },
+    {
+      "name": "createCheckoutSession",
+      "description": "Create a Stripe checkout session for plan upgrade/subscription.",
+      "returnType": "CheckoutSessionResult!",
+      "args": [
+        {
+          "name": "priceId",
+          "type": "String!",
+          "description": ""
+        }
+      ]
+    },
+    {
+      "name": "createPortalSession",
+      "description": "Create a Stripe customer portal session for managing billing.",
+      "returnType": "PortalSessionResult!",
+      "args": []
+    },
+    {
+      "name": "updateAutoRefill",
+      "description": "Update the auto-refill settings for the authenticated user's subscription.",
+      "returnType": "AutoRefillSetting!",
+      "args": [
+        {
+          "name": "input",
+          "type": "UpdateAutoRefillInput!",
+          "description": ""
+        }
+      ]
+    },
+    {
+      "name": "deleteAccount",
+      "description": "",
+      "returnType": "Boolean!",
+      "args": []
+    },
+    {
+      "name": "login",
+      "description": "Authenticate with email and password. Returns a JWT and user.",
+      "returnType": "AuthPayload!",
+      "args": [
+        {
+          "name": "email",
+          "type": "String!",
+          "description": "User's email address."
+        },
+        {
+          "name": "password",
+          "type": "String!",
+          "description": "User's password."
+        }
+      ]
+    },
+    {
+      "name": "logout",
+      "description": "",
+      "returnType": "Boolean!",
+      "args": []
+    },
+    {
+      "name": "resetPassword",
+      "description": "Change the authenticated user's password.",
+      "returnType": "AuthPayload",
+      "args": [
+        {
+          "name": "oldPassword",
+          "type": "String!",
+          "description": "Current password."
+        },
+        {
+          "name": "newPassword",
+          "type": "String!",
+          "description": "New password to set."
+        }
+      ]
+    },
+    {
+      "name": "signup",
+      "description": "Register a new user account. Returns a JWT and user.",
+      "returnType": "AuthPayload!",
+      "args": [
+        {
+          "name": "name",
+          "type": "String!",
+          "description": "Display name for the new account."
+        },
+        {
+          "name": "email",
+          "type": "String!",
+          "description": "Email address for the new account."
+        },
+        {
+          "name": "password",
+          "type": "String!",
+          "description": "Password for the new account."
+        }
+      ]
+    },
+    {
+      "name": "createWebhook",
+      "description": "",
+      "returnType": "Webhook!",
+      "args": [
+        {
+          "name": "input",
+          "type": "CreateWebhookInput!",
+          "description": ""
+        }
+      ]
+    },
+    {
+      "name": "updateWebhook",
+      "description": "",
+      "returnType": "Webhook!",
+      "args": [
+        {
+          "name": "id",
+          "type": "ID!",
+          "description": ""
+        },
+        {
+          "name": "input",
+          "type": "UpdateWebhookInput!",
+          "description": ""
+        }
+      ]
+    },
+    {
+      "name": "deleteWebhook",
+      "description": "",
+      "returnType": "Boolean!",
+      "args": [
+        {
+          "name": "id",
+          "type": "ID!",
+          "description": ""
+        }
+      ]
+    }
+  ]
+}

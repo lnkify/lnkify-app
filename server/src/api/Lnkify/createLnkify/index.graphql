@@ -1,0 +1,10 @@
+type Mutation {
+  createLnkify(
+    lnkify: String
+    title: String
+    target: String!
+    enableTracking: Boolean
+    domainId: String
+    rules: [LinkRuleInput!]
+  ): String!
+}

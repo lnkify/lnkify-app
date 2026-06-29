@@ -1,0 +1,20 @@
+input LinkRuleInput {
+  type: String!
+  value: String!
+  target: String!
+}
+
+type LinkRule {
+  type: String!
+  value: String!
+  target: String!
+}
+
+extend type lnkify {
+  rules: [LinkRule!]
+}
+
+extend input CreateLnkifyInput {
+  domainId: String
+  rules: [LinkRuleInput!]
+}

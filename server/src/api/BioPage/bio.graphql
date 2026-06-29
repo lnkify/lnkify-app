@@ -1,0 +1,52 @@
+type BioPage {
+  id: ID!
+  slug: String!
+  theme: String
+  title: String
+  links: [BioLink!]!
+  createdAt: String!
+}
+
+type BioLink {
+  id: ID!
+  label: String
+  url: String!
+  order: Int!
+}
+
+type Query {
+  bioPages: [BioPage!]!
+  bioPage(slug: String!): BioPage
+}
+
+type Mutation {
+  createBioPage(input: CreateBioPageInput!): BioPage!
+  updateBioPage(id: ID!, input: UpdateBioPageInput!): BioPage!
+  addBioLink(bioPageId: ID!, input: AddBioLinkInput!): BioLink!
+  updateBioLink(id: ID!, input: UpdateBioLinkInput!): BioLink!
+  deleteBioLink(id: ID!): Boolean!
+  deleteBioPage(id: ID!): Boolean!
+}
+
+input CreateBioPageInput {
+  slug: String!
+  theme: String
+  title: String
+}
+
+input UpdateBioPageInput {
+  theme: String
+  title: String
+}
+
+input AddBioLinkInput {
+  label: String
+  url: String!
+  order: Int
+}
+
+input UpdateBioLinkInput {
+  label: String
+  url: String
+  order: Int
+}

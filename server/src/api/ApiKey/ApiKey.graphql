@@ -1,0 +1,23 @@
+type ApiKey {
+  id: ID!
+  label: String!
+  prefix: String!
+  last4: String!
+  lastUsedAt: String
+  expiresAt: String
+  createdAt: String!
+}
+
+type CreatedApiKey {
+  apiKey: ApiKey!
+  secret: String!
+}
+
+type Query {
+  getApiKeys: [ApiKey!]!
+}
+
+type Mutation {
+  createApiKey(label: String!, expiresAt: String): CreatedApiKey!
+  revokeApiKey(id: ID!): Boolean!
+}

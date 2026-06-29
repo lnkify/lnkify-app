@@ -1,0 +1,81 @@
+type Subscription {
+  id: ID!
+  plan: Plan!
+  status: SubscriptionStatus!
+  currentPeriodStart: String
+  currentPeriodEnd: String
+  cancelAtPeriodEnd: Boolean!
+  anchorDay: Int!
+}
+
+enum Plan {
+  FREE
+  STARTER
+  PRO
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  TRIALING
+  PAST_DUE
+  CANCELED
+  INCOMPLETE
+  INCOMPLETE_EXPIRED
+  UNPAID
+  PAUSED
+}
+
+type UsageMeter {
+  periodStart: String!
+  periodEnd: String!
+  linksCreated: Int!
+  refillLinks: Int!
+  allowance: Int!
+}
+
+type AutoRefillSetting {
+  enabled: Boolean!
+  thresholdPercent: Int!
+  refillPackLinks: Int!
+  maxMonthlySpend: Int!
+}
+
+type BillingPlan {
+  plan: Plan!
+  interval: String!
+  priceId: String
+  displayPrice: String!
+  displayPerMonth: String!
+  yearlyTotal: String
+  links: Int!
+  description: String!
+  features: [String!]!
+}
+
+type Query {
+  meSub: Subscription
+  meUsage: UsageMeter
+  meAutoRefill: AutoRefillSetting
+  plans: [BillingPlan!]!
+}
+
+type Mutation {
+  createCheckoutSession(priceId: String!): CheckoutSessionResult!
+  createPortalSession: PortalSessionResult!
+  updateAutoRefill(input: UpdateAutoRefillInput!): AutoRefillSetting!
+}
+
+type CheckoutSessionResult {
+  url: String!
+}
+
+type PortalSessionResult {
+  url: String!
+}
+
+input UpdateAutoRefillInput {
+  enabled: Boolean!
+  thresholdPercent: Int
+  refillPackLinks: Int
+  maxMonthlySpend: Int
+}

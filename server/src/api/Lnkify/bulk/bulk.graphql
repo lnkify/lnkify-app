@@ -1,0 +1,35 @@
+input CreateLnkifyInput {
+  target: String!
+  lnkify: String
+  title: String
+  enableTracking: Boolean
+  domainId: String
+}
+
+input UpdateLnkifyInput {
+  id: ID!
+  target: String
+  title: String
+  enableTracking: Boolean
+  rules: [LinkRuleInput!]
+}
+
+type BulkLnkifyResult {
+  index: Int!
+  ok: Boolean!
+  lnkify: lnkify
+  error: String
+}
+
+type BulkDeleteResult {
+  index: Int!
+  id: ID!
+  ok: Boolean!
+  error: String
+}
+
+type Mutation {
+  createLnkifies(inputs: [CreateLnkifyInput!]!): [BulkLnkifyResult!]!
+  updateLnkifies(inputs: [UpdateLnkifyInput!]!): [BulkLnkifyResult!]!
+  deleteLnkifies(ids: [ID!]!): [BulkDeleteResult!]!
+}

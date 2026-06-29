@@ -1,0 +1,28 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap');
+@import 'tailwindcss';
+
+/* lnkify dashboard design tokens — shared with the marketing site so the app
+   and lnkify.io read as one product. */
+:root {
+  --bg: #070c1b;
+  --panel: #0d1528;
+  --panel-2: #0a1220;
+  --border: rgba(255, 255, 255, 0.08);
+  --text: #f0f2f8;
+  --text-dim: #7880a0;
+  --text-mute: #4a5270;
+  --accent: #5b5bf6;
+  --accent-2: #22d3ee;
+}
+
+html, body, #root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Inter', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}

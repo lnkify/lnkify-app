@@ -1,0 +1,44 @@
+{
+  "name": "lnkify",
+  "version": "1.0.0",
+  "description": "lnkify - Not just a URL Shortener. Open Source, fully customizable",
+  "main": "server/dist/index.js",
+  "private": true,
+  "packageManager": "pnpm@11.2.2",
+  "engines": {
+    "node": ">=22"
+  },
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "dev-server": "cd server && pnpm run dev",
+    "dev-app": "cd app && pnpm run dev",
+    "build-app": "cd app && pnpm run build",
+    "server-install": "cd server && cp -n .env.example .env || true && pnpm install",
+    "app-install": "cd app && pnpm install",
+    "setup": "pnpm add -D nodemon concurrently && concurrently \"pnpm run server-install\" \"pnpm run app-install\"",
+    "db-init": "cd server && pnpm run db-init",
+    "dev": "export NODE_ENV=development && concurrently \"pnpm run dev-server\" \"pnpm run dev-app\"",
+    "start": "export NODE_ENV=production && cd server && pnpm start",
+    "docs:dev": "pnpm --dir docs dev",
+    "docs:build": "pnpm --dir docs build",
+    "docs:preview": "pnpm --dir docs preview",
+    "docs:generate": "pnpm --dir docs generate"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lnkify/lnkify-app.git"
+  },
+  "keywords": [],
+  "author": "Mohit Yadav <mohit@lnkify.io> (https://lnkify.io)",
+  "license": "MIT",
+  "bugs": {
+    "url": "https://github.com/lnkify/lnkify-app/issues"
+  },
+  "homepage": "https://lnkify.io",
+  "devDependencies": {
+    "concurrently": "^9.1.0",
+    "nodemon": "^3.1.7"
+  }
+}

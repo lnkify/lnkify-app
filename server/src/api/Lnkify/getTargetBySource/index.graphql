@@ -1,0 +1,5 @@
+type Query {
+  "Resolve a slug to its destination. Pass `hostname` to resolve a link on a verified custom domain; omit it for the default apex."
+  targetUrl(lnkify: String!, hostname: String): String
+  getTargetByLnkify(lnkify: String!, hostname: String): String @deprecated(reason: "Use the targetUrl query instead")
+}

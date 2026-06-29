@@ -1,0 +1,154 @@
+{
+	# Global options. Automatic HTTPS (Let's Encrypt) is ON by default for
+	# public hostnames; certs/ACME state persist in the caddy_data volume
+	# (mounted in docker-compose.yml) so they survive restarts.
+	admin off
+
+	servers {
+		protocol {
+			experimental_http3
+		}
+	}
+
+	on_demand_tls {
+		ask http://server:4000/internal/tls-check {
+			header_up X-Tls-Check-Secret {env.CADDY_TLS_CHECK_SECRET}
+		}
+	}
+
+	request_body {
+		max_size 5MB
+	}
+}
+
+(security_headers) {
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+		X-Frame-Options "DENY"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"
+	}
+}
+
+:80, :443 {
+	redir https://{host}{uri} permanent
+}
+
+# mcp.lnkify.io -> MCP server. The subdomain ROOT maps to the Express /mcp route.
+mcp.lnkify.io {
+	import security_headers
+
+	# Rewrite every request so the subdomain root reaches Express's /mcp mount.
+	#
+	# {uri} is the full request path + query. Mapping examples:
+	#   /            -> /mcp/        (root)
+	#   /?foo=bar    -> /mcp/?foo=bar
+	#   /anything    -> /mcp/anything
+	#
+	# Express here registers app.use("/mcp", ...) AND app.post("/mcp") /
+	# app.get("/mcp") / app.delete("/mcp"). Strict routing is OFF (Express
+	# default), so a route defined as "/mcp" matches both "/mcp" and the
+	# trailing-slash form "/mcp/" that the root rewrite produces. We use the
+	# documented {uri} idiom (not {path}?{query}) because it carries the query
+	# verbatim and never leaves a dangling "?" when there is no query string.
+	rewrite * /mcp{uri}
+
+	reverse_proxy server:4000 {
+		header_up Host {host}
+		header_up X-Real-IP {remote_host}
+		header_up X-Forwarded-For {remote_host}
+		header_up X-Forwarded-Proto {scheme}
+
+		# Streamable HTTP / SSE: long-lived, incrementally-flushed responses.
+		# Disable response buffering so chunks reach the client immediately.
+		flush_interval -1
+	}
+	# Authorization, x-api-key and Mcp-Session-Id are forwarded unchanged:
+	# Caddy passes all client request headers through by default and nothing
+	# above strips them.
+}
+
+# app.lnkify.io -> Dashboard SPA (app container) at root + GraphQL API.
+app.lnkify.io {
+	import security_headers
+
+	# GraphQL must reach the server, not the SPA. Same-origin for the dashboard,
+	# so no CORS needed. Takes precedence over the SPA catch-all below.
+	@api {
+		path /graphql*
+	}
+
+	reverse_proxy @api server:4000 {
+		header_up Host {host}
+		header_up X-Real-IP {remote_host}
+		header_up X-Forwarded-For {remote_host}
+		header_up X-Forwarded-Proto {scheme}
+	}
+
+	# Everything else is the SPA (served at root by the app nginx container).
+	reverse_proxy app:8080 {
+		header_up Host {host}
+		header_up X-Real-IP {remote_host}
+		header_up X-Forwarded-For {remote_host}
+		header_up X-Forwarded-Proto {scheme}
+	}
+}
+
+# lnkify.io -> API/discovery + slug redirects.
+# The dashboard lives on app.lnkify.io; everything here that isn't API/discovery
+# is a slug -> server.
+lnkify.io {
+	import security_headers
+
+	# API + discovery paths that must reach the server.
+	# Registered as a matcher so they take precedence over the slug catch-all.
+	@api {
+		path /graphql*
+		path /llms.txt
+		path /llms-full.txt
+	}
+
+	reverse_proxy @api server:4000 {
+		header_up Host {host}
+		header_up X-Real-IP {remote_host}
+		header_up X-Forwarded-For {remote_host}
+		header_up X-Forwarded-Proto {scheme}
+	}
+
+	# Everything else (slug redirects e.g. /abc123) -> server.
+	reverse_proxy server:4000 {
+		header_up Host {host}
+		header_up X-Real-IP {remote_host}
+		header_up X-Forwarded-For {remote_host}
+		header_up X-Forwarded-Proto {scheme}
+	}
+}
+
+# docs.lnkify.io -> Static docs site (nginx container serving VitePress build).
+docs.lnkify.io {
+	import security_headers
+
+	reverse_proxy docs:8080 {
+		header_up Host {host}
+		header_up X-Forwarded-Proto {scheme}
+	}
+}
+
+# Custom domains (on-demand TLS verified via /internal/tls-check).
+# Caddy's on_demand_tls global option enables automatic HTTPS for any hostname
+# that passes the ask endpoint. This catch-all server block handles those
+# requests and proxies them to the Express server for slug+hostname resolution.
+:443, :80 {
+	import security_headers
+
+	tls {
+		on_demand
+	}
+	reverse_proxy server:4000 {
+		header_up Host {host}
+		header_up X-Real-IP {remote_host}
+		header_up X-Forwarded-For {remote_host}
+		header_up X-Forwarded-Proto {scheme}
+	}
+}

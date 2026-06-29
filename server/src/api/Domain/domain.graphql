@@ -1,0 +1,19 @@
+type Domain {
+  id: ID!
+  hostname: String!
+  verified: Boolean!
+  verifiedAt: String
+  sslStatus: String
+  txtToken: String!
+  createdAt: String!
+}
+
+type Query {
+  domains: [Domain!]!
+}
+
+type Mutation {
+  addDomain(hostname: String!): Domain!
+  verifyDomain(id: ID!): Domain!
+  deleteDomain(id: ID!): Boolean!
+}

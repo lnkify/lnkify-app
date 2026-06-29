@@ -1,0 +1,26 @@
+type lnkify {
+  id: ID!
+  user: User
+
+  target: String!
+  lnkify: String!
+  hits(take: Int, skip: Int): [hit]
+  hitCount: Int!
+  title: String
+  enableTracking: Boolean!
+  byCountryGraph: [byCountryGraphItem]
+  byChannel: [byChannelItem]
+
+  createdAt: String!
+  updatedAt: String!
+}
+
+type byChannelItem {
+  channel: String
+  count: Int!
+}
+
+type byCountryGraphItem {
+  country: country
+  count: Int!
+}

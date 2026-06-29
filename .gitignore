@@ -1,0 +1,38 @@
+# OS / editor cruft
+.DS_Store
+**/.DS_Store
+.idea/
+*.swp
+
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Environment / secrets
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+
+# Build output
+client/build/
+dist/
+
+# Test artifacts (Playwright)
+**/playwright-report/
+**/test-results/
+
+# Docker secrets env file (never commit)
+**/secrets.env
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Prisma migrations are tracked (committed)
+/.claude/
+/dev/
