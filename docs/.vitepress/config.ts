@@ -83,6 +83,17 @@ export default defineConfig({
           ],
         },
         {
+          text: "CLI",
+          items: [
+            { text: "Overview", link: "/developer/cli/" },
+            { text: "Installation", link: "/developer/cli/installation" },
+            { text: "Authentication", link: "/developer/cli/authentication" },
+            { text: "Commands", link: "/developer/cli/commands" },
+            { text: "CLI + MCP", link: "/developer/cli/mcp" },
+            { text: "Examples", link: "/developer/cli/examples" },
+          ],
+        },
+        {
           text: "MCP Server",
           items: [
             { text: "Overview", link: "/developer/mcp/" },

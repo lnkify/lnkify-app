@@ -40,6 +40,7 @@ lnkify is a free, open-source URL shortener you can self-host. It provides:
 - **Bulk operations** — create, update, or delete up to 100 links at once
 - **GraphQL API** — a full programmatic surface for automation
 - **MCP server** — AI agents can create and manage links through the Model Context Protocol
+- **CLI** — manage links, domains, and analytics from the terminal (`npm i -g lnkify`)
 - **API keys** — programmatic access with scoped keys
 
 Built with React, Apollo GraphQL, Prisma, and PostgreSQL. Deploy in minutes with Docker Compose.
