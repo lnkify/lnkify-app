@@ -289,9 +289,12 @@ Also, refer to [`CONTRIBUTING.md`](CONTRIBUTING.md)
 <p align="right">(<a href="#top">back to top</a>)</p>
 
 
-# 👋 Authors
+# 🙏 Acknowledgements
 
-Lnkify was originally created by [Mohit Yadav](https://github.com/just-moh-it) and has since evolved into a standalone project maintained by the Lnkify community. See the full list of [contributors](https://github.com/lnkify/lnkify-app/graphs/contributors).
+lnkify began as a fork of [Pckd](https://github.com/Just-Moh-it/Pckd), the open-source URL shortener
+created by [Mohit Yadav](https://github.com/just-moh-it). Huge thanks to Mohit and the original Pckd
+contributors for the foundation this project is built on. lnkify has since grown into its own
+standalone project, but the original work made it possible.
 
 <p align="right">(<a href="#top">back to top</a>)</p>
 
