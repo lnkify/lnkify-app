@@ -269,7 +269,7 @@ See the [Architecture guide](https://docs.lnkify.io/self-hosting/) for the full 
 
 <!-- CONTRIBUTING -->
 
-# 🌈 Contributing
+# ⭐ Contributing
 
 Contributions are what make the open-source community such an amazing place to learn, inspire, and create. Any
 contributions you make are **greatly appreciated**.
@@ -288,48 +288,6 @@ Also, refer to [`CONTRIBUTING.md`](CONTRIBUTING.md)
 
 <p align="right">(<a href="#top">back to top</a>)</p>
 
-
-# Contributors
-
-<table>
-  <tr>
-    <td align="center">
-      <a href="https://github.com/just-moh-it">
-        <img src="https://avatars.githubusercontent.com/u/48997634?v=4" width="100;" alt="Just-Moh-it" />
-        <br />
-        <sub><b>Mohit Yadav</b></sub>
-      </a>
-    </td>
-    <td align="center">
-      <a href="https://github.com/itzderock">
-        <img src="https://avatars.githubusercontent.com/u/14848722?v=4" width="100;" alt="ItzDerock" />
-        <br />
-        <sub><b>Derock</b></sub>
-      </a>
-    </td>
-    <td align="center">
-      <a href="https://github.com/szilarddoro">
-        <img src="https://avatars.githubusercontent.com/u/10910174?s=60&v=4" width="100;" alt="rizwan95" />
-        <br />
-        <sub><b>Rizwan Ahmed</b></sub>
-      </a>
-    </td>
-    <td align="center">
-      <a href="https://github.com/petrleocompel">
-        <img src="https://avatars.githubusercontent.com/u/9423543?s=60&v=4" width="100;" alt="petrleocompel" />
-        <br />
-        <sub><b>Petr Leo Compel</b></sub>
-      </a>
-    </td>
-    <td align="center">
-      <a href="https://github.com/Sujith46">
-        <img src="https://avatars.githubusercontent.com/u/37608689?v=4" width="100;" alt="Sujith46" />
-        <br />
-        <sub><b>Sujith</b></sub>
-      </a>
-    </td>
-  </tr>
-</table>
 
 # 👋 Authors
 
