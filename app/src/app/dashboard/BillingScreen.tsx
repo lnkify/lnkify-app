@@ -48,6 +48,12 @@ function redirect(url?: string): string | null {
 }
 
 /* ─── Plans / Upgrade screen ─────────────────────────────────────────── */
+
+// Statuses under which a live Stripe subscription still exists — mirrors the
+// server-side guard in createCheckoutSession. Plan changes for these users go
+// through the billing portal (proration-aware), never a second checkout.
+const LIVE_SUB_STATUSES = ["ACTIVE", "TRIALING", "PAST_DUE", "UNPAID", "PAUSED"];
+
 export function PlansScreen({ ctx }: { ctx: DashboardCtx }) {
   const currentPlan = ctx.plan;
   const [annual, setAnnual] = useState(false);
@@ -56,6 +62,8 @@ export function PlansScreen({ ctx }: { ctx: DashboardCtx }) {
   const { data, loading } = useQuery<{ plans: BillingPlan[] }>(PLANS);
   const [checkout, checkoutState] = useMutation<{ createCheckoutSession: { url: string } }>(CREATE_CHECKOUT_SESSION);
   const [portal, portalState] = useMutation<{ createPortalSession: { url: string } }>(CREATE_PORTAL_SESSION);
+
+  const hasLivePaidSub = currentPlan !== "free" && LIVE_SUB_STATUSES.includes(ctx.status ?? "");
 
   const all = data?.plans ?? [];
   const visible = PLAN_ORDER
@@ -71,13 +79,15 @@ export function PlansScreen({ ctx }: { ctx: DashboardCtx }) {
     if (pid === currentPlan) return;
     setRedirectError(null);
     try {
-      if (p.priceId) {
-        const res = await checkout({ variables: { priceId: p.priceId } });
-        const redirectMsg = redirect(res.data?.createCheckoutSession.url);
-        if (redirectMsg) { setRedirectError(redirectMsg); return; }
-      } else {
+      if (hasLivePaidSub || !p.priceId) {
+        // Subscribed users change/cancel plans in the portal — the server
+        // refuses checkout for them anyway (its throw is the backstop).
         const res = await portal();
         const redirectMsg = redirect(res.data?.createPortalSession.url);
+        if (redirectMsg) { setRedirectError(redirectMsg); return; }
+      } else {
+        const res = await checkout({ variables: { priceId: p.priceId } });
+        const redirectMsg = redirect(res.data?.createCheckoutSession.url);
         if (redirectMsg) { setRedirectError(redirectMsg); return; }
       }
     } catch { /* shown below */ }
@@ -158,6 +168,13 @@ export function PlansScreen({ ctx }: { ctx: DashboardCtx }) {
                   <div className="py-2.5 rounded-xl text-sm text-center" style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)", color: "#4a5270", fontWeight: 600 }}>
                     Current plan
                   </div>
+                ) : !plan.priceId && !hasLivePaidSub && pid !== "free" ? (
+                  // Checkout isn't wired yet (no Stripe price synced) and the
+                  // user has nothing to manage in the portal — an honest
+                  // disabled state instead of a button that errors.
+                  <div className="py-2.5 rounded-xl text-sm text-center" style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)", color: "#4a5270", fontWeight: 600 }}>
+                    Coming soon
+                  </div>
                 ) : (
                   <button
                     onClick={() => handleSelect(plan)}
@@ -172,7 +189,7 @@ export function PlansScreen({ ctx }: { ctx: DashboardCtx }) {
                       opacity: busy ? 0.6 : 1,
                     }}
                   >
-                    {pid === "free" ? "Manage / downgrade" : `Upgrade to ${pid}`}
+                    {pid === "free" ? "Manage / downgrade" : hasLivePaidSub ? `Switch to ${pid}` : `Upgrade to ${pid}`}
                   </button>
                 )}
               </div>

@@ -83,10 +83,23 @@ Billing is **optional and off by default**. A standard self-host leaves all of t
 | `STRIPE_SECRET_KEY` | string | — | Stripe secret API key for server-side billing. Billing is disabled when unset. |
 | `STRIPE_WEBHOOK_SECRET` | string | — | Stripe webhook signing secret used to verify `POST /webhooks/stripe`. |
 | `STRIPE_AUTO_TAX` | boolean | `false` | Enable Stripe automatic tax collection. |
-| `STRIPE_PRICE_STARTER_MONTHLY`, `STRIPE_PRICE_STARTER_ANNUAL` | string | — | Stripe Price IDs for the Starter subscription. |
-| `STRIPE_PRICE_PRO_MONTHLY`, `STRIPE_PRICE_PRO_ANNUAL` | string | — | Stripe Price IDs for the Pro subscription. |
-| `STRIPE_PRICE_REFILL_STARTER`, `STRIPE_PRICE_REFILL_PRO` | string | — | Stripe Price IDs for the one-off auto-refill link packs. |
 | `BILLING_SUCCESS_URL`, `BILLING_CANCEL_URL` | string | — | Redirect URLs after a completed or cancelled Stripe Checkout/Portal session. |
+
+Stripe **price IDs are not environment variables**. Plan pricing lives in the
+database (`PricingPlan` / `RefillPack`, seeded on first boot), and the Stripe
+price IDs are written into those rows by the sync script, which also creates
+the Stripe products/prices, the webhook endpoint, and the Customer Portal
+configuration from your catalog:
+
+```bash
+cd server
+STRIPE_SECRET_KEY=sk_... pnpm stripe:sync
+```
+
+Rehearse once with a test-mode key, then run it with your live key. It prints
+the webhook signing secret to paste into `STRIPE_WEBHOOK_SECRET` and a sanity
+report of what remains. Restart the server (or wait for the 5-minute pricing
+cache refresh) after syncing.
 
 ### Database
 

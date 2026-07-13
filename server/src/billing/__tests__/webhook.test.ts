@@ -10,6 +10,21 @@ import type { Request, Response } from "express";
 import type { PrismaClient } from "@prisma/client";
 import { handleSubscriptionUpdate, handleStripeWebhook } from "../webhook";
 import { getStripe } from "../stripe";
+import { __setPricingSnapshotForTest } from "../pricingCache";
+import type { Plan } from "@prisma/client";
+
+// planForPriceId now resolves via the DB pricing cache (not env). Seed the
+// snapshot with the price ids these tests exercise; unmapped ids stay null.
+__setPricingSnapshotForTest({
+  byPriceId: new Map<string, Plan>([
+    ["price_pro_mo", "PRO"],
+    ["price_pro_yr", "PRO"],
+    ["price_starter_mo", "STARTER"],
+    ["price_starter_yr", "STARTER"],
+    ["price_starter_trial", "STARTER"],
+  ]),
+  allowedPriceIds: new Set(["price_pro_mo", "price_pro_yr", "price_starter_mo", "price_starter_yr", "price_starter_trial"]),
+});
 
 interface UpsertLog {
   args: Record<string, unknown> | null;

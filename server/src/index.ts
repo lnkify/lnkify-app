@@ -17,6 +17,8 @@ import { resolveUserId, getUserId } from "./utils/auth";
 import { env, validateStartupEnv } from "./utils/env";
 import { getEntitlements } from "./billing/quota";
 import type { Entitlements } from "./billing/entitlements";
+import { ensurePricingSeed } from "./billing/seedPricing";
+import { loadPricingCache, startPricingRefresh, getBillingPlans, getRefillPack } from "./billing/pricingCache";
 import { initSentry, Sentry } from "./utils/sentry";
 import { purgeOldHits } from "./utils/purgeHits";
 import { logger } from "./utils/logger";
@@ -46,6 +48,14 @@ const prisma = new PrismaClient();
 const main = async (): Promise<void> => {
   // Fail fast on missing/weak secrets at boot rather than on first auth.
   validateStartupEnv();
+
+  // Pricing lives in the DB. Seed the catalog (idempotent), load it into the
+  // in-memory cache, and refresh on a TTL so edits appear without a restart.
+  // loadPricingCache throws if the table is empty → fail fast rather than
+  // serve a site with no plans.
+  await ensurePricingSeed(prisma);
+  await loadPricingCache(prisma);
+  startPricingRefresh(prisma);
 
   const app = express();
   const httpServer = http.createServer(app);
@@ -416,6 +426,20 @@ const main = async (): Promise<void> => {
     res.setHeader("Content-Type", "text/markdown; charset=utf-8");
     res.setHeader("Cache-Control", "public, max-age=3600");
     res.send(renderLlmsFullTxt(mcpTools, llmsUrls));
+  });
+
+  // Public pricing snapshot from the DB catalog. Same data as the `plans`
+  // GraphQL query; exists so the static marketing site (no GraphQL client) can
+  // fetch pricing at build time and stop hand-duplicating it.
+  appRouter.get("/plans.json", (_req, res) => {
+    res.setHeader("Cache-Control", "public, max-age=300");
+    res.json({
+      plans: getBillingPlans(),
+      refills: {
+        STARTER: getRefillPack("STARTER"),
+        PRO: getRefillPack("PRO"),
+      },
+    });
   });
 
   // QR generation and bio rendering are heavier than a plain redirect and sit

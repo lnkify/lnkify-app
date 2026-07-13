@@ -1,7 +1,7 @@
 import type { Context } from "../../../context";
 import type { Resolvers } from "../../../__generated__/resolvers";
 import { Plan } from "../../../__generated__/resolvers";
-import { BILLING_PLANS } from "../../../billing/prices";
+import { getBillingPlans } from "../../../billing/pricingCache";
 
 function mapPlan(raw: string): Plan {
   if (raw === "FREE") return Plan.FREE;
@@ -13,7 +13,7 @@ function mapPlan(raw: string): Plan {
 const resolvers: Resolvers<Context> = {
   Query: {
     plans: () => {
-      return BILLING_PLANS.map(p => ({
+      return getBillingPlans().map(p => ({
         plan: mapPlan(p.plan),
         interval: p.interval,
         priceId: p.priceId || null,

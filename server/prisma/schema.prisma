@@ -34,6 +34,11 @@ enum SubscriptionStatus {
   PAUSED
 }
 
+enum PricingInterval {
+  MONTHLY
+  ANNUAL
+}
+
 model Lnkify {
   id     String  @id @default(cuid())
   user   User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
@@ -194,6 +199,49 @@ model ProcessedWebhookEvent {
   id          String   @id @default(cuid())
   type        String
   processedAt DateTime @default(now())
+}
+
+// Authoritative pricing catalog. lnkify defines its own pricing here; Stripe is
+// a downstream payment processor whose price ids live in `stripePriceId`
+// (null until `pnpm stripe:sync` mirrors these rows into Stripe).
+model PricingPlan {
+  id              String          @id @default(cuid())
+  plan            Plan
+  interval        PricingInterval
+  active          Boolean         @default(true)
+
+  stripePriceId   String?         @unique
+
+  amountCents     Int
+  displayPrice    String
+  displayPerMonth String
+  yearlyTotal     String?
+  linkQuota       Int
+
+  description     String
+  features        String[]
+
+  badge           String?
+  highlight       Boolean         @default(false)
+  sortOrder       Int             @default(0)
+
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  @@unique([plan, interval])
+  @@index([active])
+}
+
+model RefillPack {
+  id            String   @id @default(cuid())
+  plan          Plan     @unique
+  active        Boolean  @default(true)
+  links         Int
+  cents         Int
+  display       String
+  stripePriceId String?  @unique
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 }
 
 model Domain {

@@ -151,24 +151,8 @@ export const env = {
   get STRIPE_AUTO_TAX(): boolean {
     return toBool(process.env.STRIPE_AUTO_TAX) ?? false;
   },
-  get STRIPE_PRICE_STARTER_MONTHLY(): string | undefined {
-    return process.env.STRIPE_PRICE_STARTER_MONTHLY;
-  },
-  get STRIPE_PRICE_STARTER_ANNUAL(): string | undefined {
-    return process.env.STRIPE_PRICE_STARTER_ANNUAL;
-  },
-  get STRIPE_PRICE_PRO_MONTHLY(): string | undefined {
-    return process.env.STRIPE_PRICE_PRO_MONTHLY;
-  },
-  get STRIPE_PRICE_PRO_ANNUAL(): string | undefined {
-    return process.env.STRIPE_PRICE_PRO_ANNUAL;
-  },
-  get STRIPE_PRICE_REFILL_STARTER(): string | undefined {
-    return process.env.STRIPE_PRICE_REFILL_STARTER;
-  },
-  get STRIPE_PRICE_REFILL_PRO(): string | undefined {
-    return process.env.STRIPE_PRICE_REFILL_PRO;
-  },
+  // Stripe price ids now live in the DB pricing catalog (PricingPlan/RefillPack
+  // .stripePriceId), populated by `pnpm stripe:sync`. They are no longer env vars.
   get BILLING_SUCCESS_URL(): string | undefined {
     return process.env.BILLING_SUCCESS_URL;
   },

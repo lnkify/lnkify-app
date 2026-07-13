@@ -1,7 +1,7 @@
 import { Plan, PrismaClient, SubscriptionStatus } from "@prisma/client";
 import { Redis } from "ioredis";
-import { PLANS, Entitlements } from "./entitlements";
-import { REFILL_PACKS } from "./prices";
+import { PLAN_FEATURES, Entitlements } from "./entitlements";
+import { getRefillPack, getPlanLinkQuota } from "./pricingCache";
 import { getStripe, chargeRefillPack } from "./stripe";
 import { env } from "../utils/env";
 import crypto from "crypto";
@@ -77,7 +77,8 @@ export function effectivePlan(sub: { plan: Plan; status: SubscriptionStatus; cur
 }
 
 export function getEntitlements(sub: { plan: Plan; status: SubscriptionStatus; currentPeriodEnd: Date | null }): Entitlements {
-  return PLANS[effectivePlan(sub)];
+  const plan = effectivePlan(sub);
+  return { ...PLAN_FEATURES[plan], monthlyLinkQuota: getPlanLinkQuota(plan) };
 }
 
 // Entitlements for a possibly-missing subscription. A null row means Free
@@ -87,7 +88,7 @@ export function getEntitlements(sub: { plan: Plan; status: SubscriptionStatus; c
 export function entitlementsOf(
   sub: { plan: Plan; status: SubscriptionStatus; currentPeriodEnd: Date | null } | null,
 ): Entitlements {
-  return sub ? getEntitlements(sub) : PLANS.FREE;
+  return sub ? getEntitlements(sub) : { ...PLAN_FEATURES.FREE, monthlyLinkQuota: getPlanLinkQuota("FREE") };
 }
 
 export function computePeriodAnchor(anchorDay: number): { start: Date; end: Date } {
@@ -273,7 +274,7 @@ async function tryAutoRefill(
   if (subscription.autoRefill.maxMonthlySpend <= 0) return null;
   if (subscription.plan === "FREE") return null;
 
-  const pack = REFILL_PACKS[subscription.plan];
+  const pack = getRefillPack(subscription.plan);
   if (pack.links === 0) return null;
 
   if (meter.autoRefillSpent + pack.cents > subscription.autoRefill.maxMonthlySpend) return null;
@@ -296,9 +297,37 @@ async function tryAutoRefill(
     const periodDate = meter.periodStart.toISOString().slice(0, 10);
     const idempotencyKey = `refill:${subscription.id}:${periodDate}:${seq}`;
 
+    // Resolve an explicit card for the off-session charge — inside the lock so
+    // only the winning contender pays the Stripe round-trips. Prefer the
+    // SUBSCRIPTION's default payment method (the card that is actually billing
+    // today — kept current by Stripe on portal card changes), then fall back to
+    // the customer's invoice_settings default (mirrored at checkout, may go
+    // stale after a card change).
+    let paymentMethodId: string | undefined;
+    try {
+      if (subscription.stripeSubscriptionId) {
+        const stripeSub = await stripe.subscriptions.retrieve(subscription.stripeSubscriptionId);
+        const spm = stripeSub.default_payment_method;
+        paymentMethodId = typeof spm === "string" ? spm : spm?.id ?? undefined;
+      }
+      if (!paymentMethodId) {
+        const customer = await stripe.customers.retrieve(customerId);
+        if (!("deleted" in customer && customer.deleted)) {
+          const pm = customer.invoice_settings?.default_payment_method;
+          paymentMethodId = typeof pm === "string" ? pm : pm?.id;
+        }
+      }
+    } catch (err) {
+      // Non-fatal: fall back to implicit resolution inside chargeRefillPack.
+      logger.warn(
+        { subId: subscription.id, err: err instanceof Error ? err.message : String(err) },
+        "could not resolve default payment method for auto-refill",
+      );
+    }
+
     // Charge off-session FIRST. Only credit allowance after the charge succeeds.
     try {
-      await chargeRefillPack({ stripe, customerId, cents: pack.cents, idempotencyKey });
+      await chargeRefillPack({ stripe, customerId, cents: pack.cents, idempotencyKey, paymentMethodId });
     } catch (err) {
       // SCA (`authentication_required`) or any card error: do NOT credit links.
       // Stripe sends its own SCA/dunning emails; we build no mailer. The create

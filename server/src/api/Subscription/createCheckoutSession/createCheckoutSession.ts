@@ -2,7 +2,7 @@ import Stripe from "stripe";
 import type { Context } from "../../../context";
 import type { Resolvers } from "../../../__generated__/resolvers";
 import { getStripe } from "../../../billing/stripe";
-import { BILLING_PLANS } from "../../../billing/prices";
+import { getAllowedPriceIds } from "../../../billing/pricingCache";
 import { env } from "../../../utils/env";
 
 const resolvers: Resolvers<Context> = {
@@ -13,9 +13,7 @@ const resolvers: Resolvers<Context> = {
 
       // Only allow checkout against our own configured subscription prices —
       // an arbitrary priceId could subscribe the user to any Stripe price.
-      const allowedPriceIds = new Set(
-        BILLING_PLANS.map((p) => p.priceId).filter((id): id is string => !!id),
-      );
+      const allowedPriceIds = getAllowedPriceIds();
       if (!allowedPriceIds.has(args.priceId)) {
         throw new Error("Unknown or unavailable plan price");
       }
@@ -25,6 +23,38 @@ const resolvers: Resolvers<Context> = {
 
       let customerId: string;
       const sub = await ctx.prisma.subscription.findUnique({ where: { userId } });
+
+      // Refuse a second checkout for an already-subscribed user. A fresh
+      // Checkout session would create a SECOND Stripe subscription and
+      // double-bill. Plan/interval changes must go through the billing portal
+      // (proration-aware). This server throw backstops the dashboard UX.
+      // UNPAID and PAUSED are live, recoverable Stripe subscriptions too — a
+      // dunning recovery would otherwise reactivate the first alongside a new
+      // second one.
+      const LIVE_STATUSES = new Set(["ACTIVE", "TRIALING", "PAST_DUE", "UNPAID", "PAUSED"]);
+      const alreadySubscribedError = new Error(
+        "You already have a subscription — use the billing portal to change plans.",
+      );
+      if (sub?.stripeSubscriptionId && LIVE_STATUSES.has(sub.status)) {
+        throw alreadySubscribedError;
+      }
+
+      // The local row is populated asynchronously by the webhook, so it is
+      // blind during webhook lag right after a completed checkout. When the
+      // customer already exists but the local row shows no live subscription,
+      // ask Stripe directly before selling a second one.
+      if (sub?.stripeCustomerId && !sub.stripeSubscriptionId) {
+        const live = await stripe.subscriptions.list({
+          customer: sub.stripeCustomerId,
+          status: "all",
+          limit: 10,
+        });
+        const LIVE_STRIPE = new Set(["active", "trialing", "past_due", "unpaid", "paused"]);
+        if (live.data.some((s) => LIVE_STRIPE.has(s.status))) {
+          throw alreadySubscribedError;
+        }
+      }
+
       if (sub?.stripeCustomerId) {
         customerId = sub.stripeCustomerId;
       } else {
@@ -64,11 +94,11 @@ const resolvers: Resolvers<Context> = {
         sessionParams.automatic_tax = { enabled: true };
       }
 
+      // Offer the trial to anyone who hasn't paid or trialed. Do NOT mark
+      // hasTrialed here — that would burn the trial on an abandoned checkout.
+      // The webhook sets hasTrialed:true on checkout.session.completed, i.e.
+      // only when the trial is actually consumed.
       if (!sub?.hasPaid && !sub?.hasTrialed) {
-        await ctx.prisma.subscription.update({
-          where: { userId },
-          data: { hasTrialed: true },
-        });
         sessionParams.subscription_data!.trial_period_days = 7;
       }
 

@@ -1,6 +1,6 @@
 import { PrismaClient, Plan, Prisma } from "@prisma/client";
 import { env } from "./env";
-import { PLANS } from "../billing/entitlements";
+import { PLAN_FEATURES } from "../billing/entitlements";
 
 function retentionDays(planRetention: number): number {
   const cap = env.IP_RETENTION_DAYS;
@@ -30,9 +30,9 @@ async function purgeBatched(prisma: PrismaClient, where: Prisma.HitsWhereInput):
 }
 
 export async function purgeOldHits(prisma: PrismaClient): Promise<number> {
-  const freeCutoff = cutoffDays(retentionDays(PLANS.FREE.analyticsRetentionDays));
-  const starterCutoff = cutoffDays(retentionDays(PLANS.STARTER.analyticsRetentionDays));
-  const proCutoff = cutoffDays(retentionDays(PLANS.PRO.analyticsRetentionDays));
+  const freeCutoff = cutoffDays(retentionDays(PLAN_FEATURES.FREE.analyticsRetentionDays));
+  const starterCutoff = cutoffDays(retentionDays(PLAN_FEATURES.STARTER.analyticsRetentionDays));
+  const proCutoff = cutoffDays(retentionDays(PLAN_FEATURES.PRO.analyticsRetentionDays));
 
   let totalDeleted = 0;
 

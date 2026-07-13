@@ -67,7 +67,7 @@ interface TestStores {
 }
 
 function buildFakePrisma(stores: TestStores) {
-  return {
+  const fake: Record<string, unknown> = {
     user: {
       findUnique: ({ where }: { where: { email?: string; id?: string } }) => {
         if (where.email) return stores.users.find((u) => u.email === where.email) ?? null;
@@ -170,7 +170,11 @@ function buildFakePrisma(stores: TestStores) {
         return [...stores.subscriptions];
       },
     },
-  } as unknown as PrismaClient;
+  };
+  // signup now creates user + FREE subscription inside one transaction; run the
+  // callback against the same fake so both writes hit the shared stores.
+  fake.$transaction = (cb: (tx: unknown) => unknown) => Promise.resolve(cb(fake));
+  return fake as unknown as PrismaClient;
 }
 
 function buildCtx(userId: string | null, stores: TestStores): Context {

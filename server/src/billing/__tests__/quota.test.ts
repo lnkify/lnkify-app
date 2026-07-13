@@ -17,7 +17,24 @@ import {
   type SubscriptionWithMeter,
 } from "../quota";
 import { __setStripeForTest } from "../stripe";
-import { REFILL_PACKS } from "../prices";
+import { getRefillPack, __setPricingSnapshotForTest } from "../pricingCache";
+
+// Link quotas and refill packs come from the DB pricing catalog via the cache.
+// Seed the in-memory snapshot with the canonical values so getEntitlements()
+// (monthlyLinkQuota) and getRefillPack() resolve without a DB.
+__setPricingSnapshotForTest({
+  refills: {
+    FREE: { links: 0, cents: 0, display: "$0" },
+    STARTER: { links: 500, cents: 449, display: "$4.49" },
+    PRO: { links: 1250, cents: 649, display: "$6.49" },
+  },
+  linkQuota: { FREE: 25, STARTER: 1000, PRO: 7500 },
+});
+const REFILL_PACKS = {
+  FREE: getRefillPack("FREE"),
+  STARTER: getRefillPack("STARTER"),
+  PRO: getRefillPack("PRO"),
+};
 
 // ---------------------------------------------------------------------------
 // Test doubles (fake-redis stub pattern, mirroring redisIdempotencyAdapter.test.ts)
