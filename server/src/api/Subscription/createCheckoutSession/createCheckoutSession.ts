@@ -28,11 +28,31 @@ const resolvers: Resolvers<Context> = {
       // Checkout session would create a SECOND Stripe subscription and
       // double-bill. Plan/interval changes must go through the billing portal
       // (proration-aware). This server throw backstops the dashboard UX.
-      if (
-        sub?.stripeSubscriptionId &&
-        (sub.status === "ACTIVE" || sub.status === "TRIALING" || sub.status === "PAST_DUE")
-      ) {
-        throw new Error("You already have a subscription — use the billing portal to change plans.");
+      // UNPAID and PAUSED are live, recoverable Stripe subscriptions too — a
+      // dunning recovery would otherwise reactivate the first alongside a new
+      // second one.
+      const LIVE_STATUSES = new Set(["ACTIVE", "TRIALING", "PAST_DUE", "UNPAID", "PAUSED"]);
+      const alreadySubscribedError = new Error(
+        "You already have a subscription — use the billing portal to change plans.",
+      );
+      if (sub?.stripeSubscriptionId && LIVE_STATUSES.has(sub.status)) {
+        throw alreadySubscribedError;
+      }
+
+      // The local row is populated asynchronously by the webhook, so it is
+      // blind during webhook lag right after a completed checkout. When the
+      // customer already exists but the local row shows no live subscription,
+      // ask Stripe directly before selling a second one.
+      if (sub?.stripeCustomerId && !sub.stripeSubscriptionId) {
+        const live = await stripe.subscriptions.list({
+          customer: sub.stripeCustomerId,
+          status: "all",
+          limit: 10,
+        });
+        const LIVE_STRIPE = new Set(["active", "trialing", "past_due", "unpaid", "paused"]);
+        if (live.data.some((s) => LIVE_STRIPE.has(s.status))) {
+          throw alreadySubscribedError;
+        }
       }
 
       if (sub?.stripeCustomerId) {

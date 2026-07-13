@@ -283,30 +283,6 @@ async function tryAutoRefill(
   if (!stripe || !subscription.stripeCustomerId) return null;
   const customerId = subscription.stripeCustomerId;
 
-  // Resolve an explicit card for the off-session charge: prefer the customer's
-  // invoice_settings default (mirrored from Checkout in handleCheckoutCompleted),
-  // fall back to the subscription's default PM. Naming the card explicitly makes
-  // the off-session charge far more reliable than implicit resolution.
-  let paymentMethodId: string | undefined;
-  try {
-    const customer = await stripe.customers.retrieve(customerId);
-    if (!("deleted" in customer && customer.deleted)) {
-      const pm = customer.invoice_settings?.default_payment_method;
-      paymentMethodId = typeof pm === "string" ? pm : pm?.id;
-    }
-    if (!paymentMethodId && subscription.stripeSubscriptionId) {
-      const stripeSub = await stripe.subscriptions.retrieve(subscription.stripeSubscriptionId);
-      const spm = stripeSub.default_payment_method;
-      paymentMethodId = typeof spm === "string" ? spm : spm?.id ?? undefined;
-    }
-  } catch (err) {
-    // Non-fatal: fall back to implicit resolution inside chargeRefillPack.
-    logger.warn(
-      { subId: subscription.id, err: err instanceof Error ? err.message : String(err) },
-      "could not resolve default payment method for auto-refill",
-    );
-  }
-
   const lockKey = `refill-lock:${subscription.id}`;
   const lockValue = crypto.randomUUID();
   if (redis) {
@@ -320,6 +296,34 @@ async function tryAutoRefill(
     const seq = meter.refillCount;
     const periodDate = meter.periodStart.toISOString().slice(0, 10);
     const idempotencyKey = `refill:${subscription.id}:${periodDate}:${seq}`;
+
+    // Resolve an explicit card for the off-session charge — inside the lock so
+    // only the winning contender pays the Stripe round-trips. Prefer the
+    // SUBSCRIPTION's default payment method (the card that is actually billing
+    // today — kept current by Stripe on portal card changes), then fall back to
+    // the customer's invoice_settings default (mirrored at checkout, may go
+    // stale after a card change).
+    let paymentMethodId: string | undefined;
+    try {
+      if (subscription.stripeSubscriptionId) {
+        const stripeSub = await stripe.subscriptions.retrieve(subscription.stripeSubscriptionId);
+        const spm = stripeSub.default_payment_method;
+        paymentMethodId = typeof spm === "string" ? spm : spm?.id ?? undefined;
+      }
+      if (!paymentMethodId) {
+        const customer = await stripe.customers.retrieve(customerId);
+        if (!("deleted" in customer && customer.deleted)) {
+          const pm = customer.invoice_settings?.default_payment_method;
+          paymentMethodId = typeof pm === "string" ? pm : pm?.id;
+        }
+      }
+    } catch (err) {
+      // Non-fatal: fall back to implicit resolution inside chargeRefillPack.
+      logger.warn(
+        { subId: subscription.id, err: err instanceof Error ? err.message : String(err) },
+        "could not resolve default payment method for auto-refill",
+      );
+    }
 
     // Charge off-session FIRST. Only credit allowance after the charge succeeds.
     try {

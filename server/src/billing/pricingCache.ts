@@ -1,4 +1,6 @@
-import type { Plan, PrismaClient } from "@prisma/client";
+import type { PrismaClient } from "@prisma/client";
+import { Plan } from "@prisma/client";
+import { logger } from "../utils/logger";
 
 // Shape emitted to the `plans` GraphQL resolver and /plans.json. Kept identical
 // to the old prices.ts `BillingPlanPrice` so downstream mapping is unchanged.
@@ -37,12 +39,30 @@ const FREE_REFILL: RefillPackData = { links: 0, cents: 0, display: "$0" };
 let snapshot: Snapshot | null = null;
 let timer: NodeJS.Timeout | null = null;
 
-/** Load all pricing rows from the DB into an in-memory snapshot. */
+/**
+ * Load all pricing rows from the DB into an in-memory snapshot.
+ *
+ * `active` governs SALEABILITY only: inactive rows are excluded from the
+ * public plans list and the checkout allow-list, but their link quotas and
+ * Stripe price-id mappings stay loaded so EXISTING subscribers on a retired
+ * plan keep their entitlements and their webhooks keep resolving.
+ *
+ * Throws when the catalog is incomplete (a plan with no rows at all) so a
+ * missing seed fails the boot loudly instead of silently zeroing quotas.
+ */
 export async function loadPricingCache(prisma: PrismaClient): Promise<void> {
-  const [plans, refills] = await Promise.all([
-    prisma.pricingPlan.findMany({ where: { active: true }, orderBy: [{ sortOrder: "asc" }] }),
-    prisma.refillPack.findMany({ where: { active: true } }),
+  const [allPlans, refills] = await Promise.all([
+    prisma.pricingPlan.findMany({ orderBy: [{ sortOrder: "asc" }] }),
+    prisma.refillPack.findMany(),
   ]);
+
+  // Fail fast on an incomplete catalog: every Plan must have at least one row
+  // (active or not) or quota lookups would silently become 0.
+  for (const plan of Object.values(Plan)) {
+    if (!allPlans.some((p) => p.plan === plan)) {
+      throw new Error(`Pricing catalog incomplete: no PricingPlan rows for ${plan} — run the seed`);
+    }
+  }
 
   const refillMap: Record<Plan, RefillPackData> = {
     FREE: FREE_REFILL,
@@ -50,6 +70,7 @@ export async function loadPricingCache(prisma: PrismaClient): Promise<void> {
     PRO: FREE_REFILL,
   };
   for (const r of refills) {
+    if (!r.active) continue; // deactivating a pack is a deliberate "stop selling refills"
     refillMap[r.plan] = {
       links: r.links,
       cents: r.cents,
@@ -57,21 +78,41 @@ export async function loadPricingCache(prisma: PrismaClient): Promise<void> {
       priceId: r.stripePriceId ?? undefined,
     };
   }
+  for (const plan of [Plan.STARTER, Plan.PRO]) {
+    if (refillMap[plan].links === 0) {
+      logger.warn({ plan }, "no active RefillPack row — auto-refill is disabled for this plan");
+    }
+  }
 
+  // Quotas and price-id → plan mapping come from ALL rows (incl. inactive).
+  // Quota prefers the MONTHLY row when monthly/annual diverge.
   const linkQuota: Record<Plan, number> = { FREE: 0, STARTER: 0, PRO: 0 };
   const byPriceId = new Map<string, Plan>();
   const allowedPriceIds = new Set<string>();
+  const quotaSeen: Partial<Record<Plan, number>> = {};
 
-  const mapped: BillingPlanPrice[] = plans.map((p) => {
-    // monthly & annual rows of a plan share the same link quota — last write wins.
-    linkQuota[p.plan] = p.linkQuota;
+  for (const p of allPlans) {
+    if (quotaSeen[p.plan] !== undefined && quotaSeen[p.plan] !== p.linkQuota) {
+      logger.warn(
+        { plan: p.plan, monthly: quotaSeen[p.plan], other: p.linkQuota },
+        "PricingPlan rows for one plan disagree on linkQuota — using the MONTHLY row's value",
+      );
+    }
+    if (p.interval === "MONTHLY" || quotaSeen[p.plan] === undefined) {
+      linkQuota[p.plan] = p.linkQuota;
+      if (p.interval === "MONTHLY") quotaSeen[p.plan] = p.linkQuota;
+    }
     if (p.stripePriceId) {
       byPriceId.set(p.stripePriceId, p.plan);
-      allowedPriceIds.add(p.stripePriceId);
+      if (p.active) allowedPriceIds.add(p.stripePriceId); // only saleable prices are checkout-able
     }
-    return {
+  }
+
+  const mapped: BillingPlanPrice[] = allPlans
+    .filter((p) => p.active)
+    .map((p) => ({
       plan: p.plan,
-      interval: p.interval === "ANNUAL" ? "annual" : "monthly",
+      interval: p.interval === "ANNUAL" ? ("annual" as const) : ("monthly" as const),
       priceId: p.stripePriceId ?? undefined,
       amountCents: p.amountCents,
       displayPrice: p.displayPrice,
@@ -82,8 +123,7 @@ export async function loadPricingCache(prisma: PrismaClient): Promise<void> {
       features: p.features,
       badge: p.badge,
       highlight: p.highlight,
-    };
-  });
+    }));
 
   snapshot = { plans: mapped, refills: refillMap, linkQuota, byPriceId, allowedPriceIds };
 }
@@ -92,8 +132,10 @@ export async function loadPricingCache(prisma: PrismaClient): Promise<void> {
 export function startPricingRefresh(prisma: PrismaClient, ttlMs = 300_000): void {
   if (timer) return;
   timer = setInterval(() => {
-    void loadPricingCache(prisma).catch(() => {
-      /* keep serving the last good snapshot on a transient DB blip */
+    void loadPricingCache(prisma).catch((err: unknown) => {
+      // Keep serving the last good snapshot, but say so — a silently stale
+      // catalog is exactly the failure mode this refactor exists to kill.
+      logger.error({ err }, "pricing cache refresh failed — serving the previous snapshot");
     });
   }, ttlMs);
   timer.unref();

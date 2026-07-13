@@ -308,12 +308,41 @@ export async function handleSubscriptionUpdate(
   }
   const resolvedPlan = planForPriceId(priceId);
   if (!resolvedPlan && !isDeletion) {
-    logger.error({ userId, priceId, subscriptionId: stripeSub.id, eventId: event.id }, "subscription update with an unconfigured Stripe price id; ignoring (check pricing catalog / stripe:sync)");
-    return;
+    // Unknown price id. For a KNOWN local subscription this is expected after a
+    // price change: stripe:sync replaces the catalog's stripePriceId (Stripe
+    // prices are immutable) while existing subscribers keep billing on the old
+    // one. Their lifecycle still must sync — keep the existing plan label (no
+    // silent up/downgrade) and fall through to update status/periods/cancel.
+    // With NO local row we cannot infer a plan from an unknown price: ignore.
+    if (!existing || existing.stripeSubscriptionId !== stripeSub.id) {
+      logger.error({ userId, priceId, subscriptionId: stripeSub.id, eventId: event.id }, "subscription update with an unconfigured Stripe price id and no matching local subscription; ignoring (check pricing catalog / stripe:sync)");
+      return;
+    }
+    logger.warn({ userId, priceId, subscriptionId: stripeSub.id, eventId: event.id }, "subscription update with a legacy Stripe price id — syncing status/periods, keeping the existing plan");
   }
-  // On deletion the plan is moot (status becomes CANCELED); keep the existing
-  // plan label rather than fabricating one from an unknown price.
+  // On deletion (or a legacy price id) the plan label is kept rather than
+  // fabricated from an unknown price.
   const plan: string = resolvedPlan ?? existing?.plan ?? "STARTER";
+
+  // Keep the customer's off-session card fresh: a plan switch or card update
+  // via the portal can change the subscription's default payment method. Same
+  // non-fatal mirror as handleCheckoutCompleted (auto-refill depends on it).
+  const subPm =
+    typeof stripeSub.default_payment_method === "string"
+      ? stripeSub.default_payment_method
+      : stripeSub.default_payment_method?.id ?? null;
+  if (subPm && stripeSub.customer) {
+    const stripe = getStripe();
+    if (stripe) {
+      try {
+        await stripe.customers.update(stripeSub.customer as string, {
+          invoice_settings: { default_payment_method: subPm },
+        });
+      } catch (err) {
+        logger.warn({ err, userId }, "failed to mirror subscription payment method to customer invoice_settings");
+      }
+    }
+  }
 
   const effectiveStatus: SubStatus = isDeletion ? "CANCELED" : status;
 

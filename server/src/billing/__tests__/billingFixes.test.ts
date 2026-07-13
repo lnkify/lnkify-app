@@ -8,7 +8,7 @@ import { describe, it, beforeEach, afterEach } from "node:test";
 import assert from "node:assert";
 import type { Plan } from "@prisma/client";
 import checkoutResolvers from "../../api/Subscription/createCheckoutSession/createCheckoutSession";
-import { handleStripeWebhook } from "../webhook";
+import { handleStripeWebhook, handleSubscriptionUpdate } from "../webhook";
 import { chargeRefillPack, __setStripeForTest } from "../stripe";
 import { __setPricingSnapshotForTest } from "../pricingCache";
 
@@ -46,10 +46,54 @@ void describe("createCheckoutSession — double-subscribe guard (§10.1)", () =>
     );
   });
 
+  void it("throws use-the-portal for an UNPAID (dunning) subscriber", async () => {
+    __setStripeForTest({
+      checkout: { sessions: { create: async () => ({ url: "https://should-not-reach" }) } },
+    } as unknown as Parameters<typeof __setStripeForTest>[0]);
+
+    const ctx = {
+      getUserId: () => "u1",
+      prisma: {
+        subscription: {
+          findUnique: async () => ({ stripeCustomerId: "cus_1", stripeSubscriptionId: "sub_1", status: "UNPAID", hasPaid: true, hasTrialed: true }),
+        },
+      },
+    };
+
+    await assert.rejects(
+      () => createCheckoutSession(undefined, { priceId: "price_sm" }, ctx),
+      /billing portal/i,
+    );
+  });
+
+  void it("throws use-the-portal when Stripe reports a live subscription the webhook has not landed yet", async () => {
+    // Local row has a customer but no subscription (webhook lag) — the resolver
+    // must ask Stripe before selling a second subscription.
+    __setStripeForTest({
+      checkout: { sessions: { create: async () => ({ url: "https://should-not-reach" }) } },
+      subscriptions: { list: async () => ({ data: [{ status: "active" }] }) },
+    } as unknown as Parameters<typeof __setStripeForTest>[0]);
+
+    const ctx = {
+      getUserId: () => "u1",
+      prisma: {
+        subscription: {
+          findUnique: async () => ({ stripeCustomerId: "cus_1", stripeSubscriptionId: null, status: "ACTIVE", hasPaid: false, hasTrialed: false }),
+        },
+      },
+    };
+
+    await assert.rejects(
+      () => createCheckoutSession(undefined, { priceId: "price_sm" }, ctx),
+      /billing portal/i,
+    );
+  });
+
   void it("proceeds for a FREE user without a Stripe subscription", async () => {
     let created = false;
     __setStripeForTest({
       checkout: { sessions: { create: async () => { created = true; return { url: "https://checkout.stripe/x" }; } } },
+      subscriptions: { list: async () => ({ data: [] }) },
     } as unknown as Parameters<typeof __setStripeForTest>[0]);
 
     const ctx = {
@@ -74,6 +118,7 @@ void describe("createCheckoutSession — trial not burned on redirect (§10.3)",
     let subscriptionUpdated = false;
     __setStripeForTest({
       checkout: { sessions: { create: async (p: unknown) => { cap.params = p as { subscription_data?: { trial_period_days?: number } }; return { url: "https://checkout.stripe/x" }; } } },
+      subscriptions: { list: async () => ({ data: [] }) },
     } as unknown as Parameters<typeof __setStripeForTest>[0]);
 
     const ctx = {
@@ -109,6 +154,76 @@ void describe("chargeRefillPack — explicit payment method (§10.2)", () => {
     });
     assert.ok(cap.params);
     assert.equal(cap.params.payment_method, "pm_123");
+  });
+});
+
+// ---- legacy price ids: lifecycle keeps syncing after a price change -----------
+void describe("handleSubscriptionUpdate — legacy Stripe price id", () => {
+  void it("syncs status/cancelAtPeriodEnd for a known subscription while keeping the existing plan", async () => {
+    const NOW = Math.floor(Date.now() / 1000);
+    const upserts: Array<Record<string, unknown>> = [];
+    const existing = {
+      userId: "u1",
+      plan: "PRO",
+      status: "ACTIVE",
+      stripeSubscriptionId: "sub_1",
+      lastEventAt: null,
+    };
+    const prisma = {
+      subscription: {
+        findUnique: async () => existing,
+        upsert: async (args: Record<string, unknown>) => { upserts.push(args); return {}; },
+      },
+    };
+
+    const stripeSub = {
+      id: "sub_1",
+      metadata: { userId: "u1" },
+      status: "active",
+      cancel_at_period_end: true, // the signal that must not be lost
+      customer: "cus_1",
+      items: { data: [{ price: { id: "price_retired_old" }, current_period_start: NOW - 86400, current_period_end: NOW + 86400 * 30 }] },
+    };
+    const event = { id: "evt_legacy", type: "customer.subscription.updated", created: NOW };
+
+    await handleSubscriptionUpdate(
+      prisma as unknown as Parameters<typeof handleSubscriptionUpdate>[0],
+      stripeSub as unknown as Parameters<typeof handleSubscriptionUpdate>[1],
+      event as unknown as Parameters<typeof handleSubscriptionUpdate>[2],
+    );
+
+    assert.equal(upserts.length, 1, "lifecycle update applied despite unknown price id");
+    const update = (upserts[0] as { update: { plan: string; cancelAtPeriodEnd: boolean } }).update;
+    assert.equal(update.plan, "PRO", "existing plan kept — no silent downgrade");
+    assert.equal(update.cancelAtPeriodEnd, true, "cancel-at-period-end recorded");
+  });
+
+  void it("still ignores an unknown price id with no matching local subscription", async () => {
+    const NOW = Math.floor(Date.now() / 1000);
+    const upserts: Array<Record<string, unknown>> = [];
+    const prisma = {
+      subscription: {
+        findUnique: async () => null,
+        upsert: async (args: Record<string, unknown>) => { upserts.push(args); return {}; },
+      },
+    };
+    const stripeSub = {
+      id: "sub_x",
+      metadata: { userId: "u9" },
+      status: "active",
+      cancel_at_period_end: false,
+      customer: "cus_9",
+      items: { data: [{ price: { id: "price_unknown" }, current_period_start: NOW - 86400, current_period_end: NOW + 86400 * 30 }] },
+    };
+    const event = { id: "evt_unknown", type: "customer.subscription.updated", created: NOW };
+
+    await handleSubscriptionUpdate(
+      prisma as unknown as Parameters<typeof handleSubscriptionUpdate>[0],
+      stripeSub as unknown as Parameters<typeof handleSubscriptionUpdate>[1],
+      event as unknown as Parameters<typeof handleSubscriptionUpdate>[2],
+    );
+
+    assert.equal(upserts.length, 0, "no plan can be inferred — event ignored");
   });
 });
 

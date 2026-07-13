@@ -1,9 +1,11 @@
 import type { PrismaClient } from "@prisma/client";
 import { Plan, PricingInterval } from "@prisma/client";
 
-// Canonical seed values — the current lnkify pricing. `stripePriceId` is
-// intentionally never written here; it is populated only by `pnpm stripe:sync`.
-interface PlanSeed {
+// Canonical seed values — the current lnkify pricing. Used ONLY to create
+// missing rows: the DB is the source of truth, so existing rows are never
+// overwritten (operator edits and `stripe:sync`-written stripePriceId survive
+// every restart). Exported so tests can pin these values.
+export interface PlanSeed {
   plan: Plan;
   interval: PricingInterval;
   amountCents: number;
@@ -38,7 +40,7 @@ const PRO_FEATURES = [
   "QR codes",
 ];
 
-const PLAN_SEEDS: PlanSeed[] = [
+export const PLAN_SEEDS: PlanSeed[] = [
   {
     plan: Plan.FREE,
     interval: PricingInterval.MONTHLY,
@@ -111,22 +113,24 @@ const PLAN_SEEDS: PlanSeed[] = [
   },
 ];
 
-const REFILL_SEEDS = [
+export const REFILL_SEEDS = [
   { plan: Plan.STARTER, links: 500, cents: 449, display: "$4.49" },
   { plan: Plan.PRO, links: 1250, cents: 649, display: "$6.49" },
 ];
 
 /**
  * Idempotently ensure the pricing catalog exists. Safe to run on every boot.
- * The `update` branch deliberately OMITS `stripePriceId` so a re-seed never
- * clobbers ids written by `pnpm stripe:sync`.
+ * CREATE-ONLY: the `update` branch is deliberately empty so a re-seed never
+ * overwrites operator edits made in the DB (the source of truth), never
+ * re-activates rows the operator deactivated, and never clobbers
+ * `stripePriceId` values written by `pnpm stripe:sync`.
  */
 export async function ensurePricingSeed(prisma: PrismaClient): Promise<void> {
   for (const p of PLAN_SEEDS) {
     const { plan, interval, ...rest } = p;
     await prisma.pricingPlan.upsert({
       where: { plan_interval: { plan, interval } },
-      update: { active: true, ...rest },
+      update: {},
       create: { plan, interval, active: true, ...rest },
     });
   }
@@ -134,7 +138,7 @@ export async function ensurePricingSeed(prisma: PrismaClient): Promise<void> {
     const { plan, ...rest } = r;
     await prisma.refillPack.upsert({
       where: { plan },
-      update: { active: true, ...rest },
+      update: {},
       create: { plan, active: true, ...rest },
     });
   }

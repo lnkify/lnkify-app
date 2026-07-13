@@ -18,6 +18,9 @@
  */
 import Stripe from "stripe";
 import { PrismaClient, type Plan, type PricingInterval } from "@prisma/client";
+// Shared pinned API version — sync-created objects and server-parsed events
+// must use the same Stripe API shape.
+import { STRIPE_API_VERSION } from "../src/billing/stripe";
 
 const prisma = new PrismaClient();
 
@@ -27,7 +30,7 @@ if (!secretKey) {
   process.exit(1);
 }
 
-const stripe = new Stripe(secretKey, { apiVersion: "2025-06-01.basil" as Stripe.LatestApiVersion });
+const stripe = new Stripe(secretKey, { apiVersion: STRIPE_API_VERSION });
 
 const WEBHOOK_URL = process.env.STRIPE_WEBHOOK_URL || "https://api.lnkify.io/webhooks/stripe";
 
@@ -43,17 +46,25 @@ const WEBHOOK_EVENTS: Stripe.WebhookEndpointCreateParams.EnabledEvent[] = [
 
 const intervalToStripe = (i: PricingInterval): "month" | "year" => (i === "ANNUAL" ? "year" : "month");
 
-/** Find-or-create a Stripe Product tagged with our metadata key. */
+/** Find-or-create a Stripe Product tagged with our metadata key. Memoized —
+ * a plan's monthly and annual prices share one product. */
+const productCache = new Map<string, string>();
 async function ensureProduct(key: string, name: string): Promise<string> {
+  const cached = productCache.get(key);
+  if (cached) return cached;
+  let id: string;
   const found = await stripe.products.search({ query: `metadata['lnkify_key']:'${key}'`, limit: 1 });
   if (found.data[0]) {
     if (found.data[0].name !== name || !found.data[0].active) {
       await stripe.products.update(found.data[0].id, { name, active: true });
     }
-    return found.data[0].id;
+    id = found.data[0].id;
+  } else {
+    const created = await stripe.products.create({ name, metadata: { lnkify_key: key } });
+    id = created.id;
   }
-  const created = await stripe.products.create({ name, metadata: { lnkify_key: key } });
-  return created.id;
+  productCache.set(key, id);
+  return id;
 }
 
 /**
@@ -94,9 +105,14 @@ interface SyncedPrice {
   priceId: string;
 }
 
-async function syncPricesAndProducts(): Promise<{ synced: SyncedPrice[]; subscriptionPriceIds: string[] }> {
+interface SubscriptionPriceRef {
+  productId: string;
+  priceId: string;
+}
+
+async function syncPricesAndProducts(): Promise<{ synced: SyncedPrice[]; subscriptionPrices: SubscriptionPriceRef[] }> {
   const synced: SyncedPrice[] = [];
-  const subscriptionPriceIds: string[] = [];
+  const subscriptionPrices: SubscriptionPriceRef[] = [];
 
   const plans = await prisma.pricingPlan.findMany({ where: { active: true, plan: { not: "FREE" } } });
   for (const p of plans) {
@@ -109,7 +125,7 @@ async function syncPricesAndProducts(): Promise<{ synced: SyncedPrice[]; subscri
     });
     await prisma.pricingPlan.update({ where: { id: p.id }, data: { stripePriceId: priceId } });
     synced.push({ label: `${p.plan} ${p.interval}`, plan: p.plan, amountCents: p.amountCents, priceId });
-    subscriptionPriceIds.push(priceId);
+    subscriptionPrices.push({ productId, priceId });
   }
 
   const refills = await prisma.refillPack.findMany({ where: { active: true } });
@@ -124,7 +140,7 @@ async function syncPricesAndProducts(): Promise<{ synced: SyncedPrice[]; subscri
     synced.push({ label: `${r.plan} refill`, plan: r.plan, amountCents: r.cents, priceId });
   }
 
-  return { synced, subscriptionPriceIds };
+  return { synced, subscriptionPrices };
 }
 
 async function ensureWebhook(): Promise<{ status: "created" | "exists"; secret?: string }> {
@@ -138,12 +154,11 @@ async function ensureWebhook(): Promise<{ status: "created" | "exists"; secret?:
   return { status: "created", secret: created.secret ?? undefined };
 }
 
-async function ensurePortalConfig(subscriptionPriceIds: string[]): Promise<string> {
-  // Group synced subscription prices by their product for subscription_update.
+async function ensurePortalConfig(subscriptionPrices: SubscriptionPriceRef[]): Promise<string> {
+  // Group synced subscription prices by their product for subscription_update
+  // (the product ids were captured during the sync — no extra API calls).
   const productToPrices = new Map<string, string[]>();
-  for (const priceId of subscriptionPriceIds) {
-    const price = await stripe.prices.retrieve(priceId);
-    const productId = typeof price.product === "string" ? price.product : price.product.id;
+  for (const { productId, priceId } of subscriptionPrices) {
     const list = productToPrices.get(productId) ?? [];
     list.push(priceId);
     productToPrices.set(productId, list);
@@ -183,7 +198,7 @@ async function main(): Promise<void> {
   const mode = secretKey.startsWith("sk_live") ? "LIVE" : "TEST";
   console.log(`\n=== lnkify stripe:sync (${mode} mode) ===\n`);
 
-  const { synced, subscriptionPriceIds } = await syncPricesAndProducts();
+  const { synced, subscriptionPrices } = await syncPricesAndProducts();
   console.log("Prices synced (DB → Stripe):");
   for (const s of synced) {
     console.log(`  ${s.label.padEnd(18)} $${(s.amountCents / 100).toFixed(2).padStart(7)}  ${s.priceId}`);
@@ -198,7 +213,7 @@ async function main(): Promise<void> {
     console.log("  (existing endpoint — its STRIPE_WEBHOOK_SECRET must already be in server.env)");
   }
 
-  const portalId = await ensurePortalConfig(subscriptionPriceIds);
+  const portalId = await ensurePortalConfig(subscriptionPrices);
   console.log(`\nCustomer Portal configuration: ${portalId}`);
 
   const account = await stripe.accounts.retrieve();
