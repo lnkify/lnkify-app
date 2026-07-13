@@ -1,35 +1,44 @@
-import { describe, it } from "node:test";
+import { describe, it, before } from "node:test";
 import assert from "node:assert";
-import type {} from "@prisma/client";
-import { PLANS, FeatureNotInPlanError } from "../entitlements";
-import { effectivePlan } from "../quota";
+import { PLAN_FEATURES, FeatureNotInPlanError } from "../entitlements";
+import { effectivePlan, getEntitlements } from "../quota";
+import { __setPricingSnapshotForTest } from "../pricingCache";
+
+// Link quotas now come from the DB pricing catalog via the cache; seed it so
+// getEntitlements can merge monthlyLinkQuota. Feature flags come from PLAN_FEATURES.
+before(() => {
+  __setPricingSnapshotForTest({ linkQuota: { FREE: 25, STARTER: 1000, PRO: 7500 } });
+});
+
+const ent = (plan: "FREE" | "STARTER" | "PRO") =>
+  getEntitlements({ plan, status: "ACTIVE", currentPeriodEnd: null });
 
 void describe("entitlements", () => {
   void it("FREE plan has correct limits", () => {
-    const free = PLANS.FREE;
+    const free = ent("FREE");
     assert.equal(free.monthlyLinkQuota, 25);
-    assert.equal(free.apiAccess, false);
-    assert.equal(free.mcpAccess, false);
-    assert.equal(free.customDomains, 0);
-    assert.equal(free.analyticsRetentionDays, 90);
+    assert.equal(PLAN_FEATURES.FREE.apiAccess, false);
+    assert.equal(PLAN_FEATURES.FREE.mcpAccess, false);
+    assert.equal(PLAN_FEATURES.FREE.customDomains, 0);
+    assert.equal(PLAN_FEATURES.FREE.analyticsRetentionDays, 90);
   });
 
   void it("STARTER plan has correct limits", () => {
-    const starter = PLANS.STARTER;
+    const starter = ent("STARTER");
     assert.equal(starter.monthlyLinkQuota, 1000);
-    assert.equal(starter.apiAccess, true);
-    assert.equal(starter.mcpAccess, true);
-    assert.equal(starter.customDomains, 1);
-    assert.equal(starter.analyticsRetentionDays, 365);
+    assert.equal(PLAN_FEATURES.STARTER.apiAccess, true);
+    assert.equal(PLAN_FEATURES.STARTER.mcpAccess, true);
+    assert.equal(PLAN_FEATURES.STARTER.customDomains, 1);
+    assert.equal(PLAN_FEATURES.STARTER.analyticsRetentionDays, 365);
   });
 
   void it("PRO plan has correct limits", () => {
-    const pro = PLANS.PRO;
+    const pro = ent("PRO");
     assert.equal(pro.monthlyLinkQuota, 7500);
-    assert.equal(pro.apiAccess, true);
-    assert.equal(pro.mcpAccess, true);
-    assert.equal(pro.customDomains, 5);
-    assert.equal(pro.analyticsRetentionDays, 730);
+    assert.equal(PLAN_FEATURES.PRO.apiAccess, true);
+    assert.equal(PLAN_FEATURES.PRO.mcpAccess, true);
+    assert.equal(PLAN_FEATURES.PRO.customDomains, 5);
+    assert.equal(PLAN_FEATURES.PRO.analyticsRetentionDays, 730);
   });
 
   void it("effectivePlan returns plan for ACTIVE status", () => {

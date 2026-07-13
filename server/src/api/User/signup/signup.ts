@@ -15,34 +15,33 @@ const resolvers: Resolvers<Context> = {
       // bcryptjs is pure JS — consider replacing with native bcrypt for production
       const hashedPw = await bcrypt.hash(args.password, 12);
 
-      // The unique constraint on email is authoritative; catching P2002 closes
-      // the check-then-create race two concurrent signups could otherwise win.
+      const anchorDay = Math.min(new Date().getUTCDate(), 28);
+
+      // Create the user and their FREE subscription atomically: a subscription
+      // failure must roll the user back, not leave an orphaned account. The
+      // unique constraint on email is authoritative; catching P2002 closes the
+      // check-then-create race two concurrent signups could otherwise win.
       let user;
       try {
-        user = await ctx.prisma.user.create({
-          data: { name, email, password: hashedPw },
+        user = await ctx.prisma.$transaction(async (tx) => {
+          const created = await tx.user.create({
+            data: { name, email, password: hashedPw },
+          });
+          await tx.subscription.create({
+            data: {
+              userId: created.id,
+              plan: "FREE",
+              status: "ACTIVE",
+              anchorDay,
+            },
+          });
+          return created;
         });
       } catch (e) {
         if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
           throw new Error("Unable to create account.");
         }
         throw e;
-      }
-
-      const anchorDay = Math.min(new Date().getUTCDate(), 28);
-      try {
-        await ctx.prisma.subscription.create({
-          data: {
-            userId: user.id,
-            plan: "FREE",
-            status: "ACTIVE",
-            anchorDay,
-          },
-        });
-      } catch (err) {
-        throw new Error(
-          `Failed to create subscription for new user: ${err instanceof Error ? err.message : String(err)}`,
-        );
       }
 
       const token = signAuthToken(user.id, user.tokenVersion);

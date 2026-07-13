@@ -1,7 +1,7 @@
 import type { Context } from "../../../context";
 import type { Resolvers } from "../../../__generated__/resolvers";
 import { getStripe } from "../../../billing/stripe";
-import { REFILL_PACKS } from "../../../billing/prices";
+import { getRefillPack } from "../../../billing/pricingCache";
 
 const resolvers: Resolvers<Context> = {
   Mutation: {
@@ -64,14 +64,14 @@ const resolvers: Resolvers<Context> = {
         update: {
           enabled: input.enabled,
           thresholdPercent: input.thresholdPercent ?? 20,
-          refillPackLinks: input.refillPackLinks ?? REFILL_PACKS[sub.plan].links,
+          refillPackLinks: input.refillPackLinks ?? getRefillPack(sub.plan).links,
           maxMonthlySpend: input.maxMonthlySpend ?? 0,
         },
         create: {
           subscriptionId: sub.id,
           enabled: input.enabled,
           thresholdPercent: input.thresholdPercent ?? 20,
-          refillPackLinks: input.refillPackLinks ?? REFILL_PACKS[sub.plan].links,
+          refillPackLinks: input.refillPackLinks ?? getRefillPack(sub.plan).links,
           maxMonthlySpend: input.maxMonthlySpend ?? 0,
         },
       });

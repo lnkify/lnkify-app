@@ -12,6 +12,11 @@ import type { Context } from "../../../context";
 import addDomainResolvers from "../addDomain/addDomain";
 import verifyDomainResolvers from "../verifyDomain/verifyDomain";
 import deleteDomainResolvers from "../deleteDomain/deleteDomain";
+import { __setPricingSnapshotForTest } from "../../../billing/pricingCache";
+
+// getEntitlements merges monthlyLinkQuota from the pricing cache; seed it so
+// entitlement lookups (customDomains etc.) resolve without a DB.
+__setPricingSnapshotForTest({ linkQuota: { FREE: 25, STARTER: 1000, PRO: 7500 } });
 
 const hostnameRegex = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
 

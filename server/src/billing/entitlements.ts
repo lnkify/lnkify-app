@@ -12,9 +12,11 @@ export interface Entitlements {
   maxBioPages: number;
 }
 
-export const PLANS: Record<Plan, Entitlements> = {
+// Feature flags per plan. `monthlyLinkQuota` is NOT here — it lives in the DB
+// pricing catalog (PricingPlan.linkQuota) and is merged in by getEntitlements()
+// so link quotas have a single source of truth. See billing/pricingCache.ts.
+export const PLAN_FEATURES: Record<Plan, Omit<Entitlements, "monthlyLinkQuota">> = {
   FREE: {
-    monthlyLinkQuota: 25,
     apiAccess: false,
     mcpAccess: false,
     customDomains: 0,
@@ -25,7 +27,6 @@ export const PLANS: Record<Plan, Entitlements> = {
     maxBioPages: 1,
   },
   STARTER: {
-    monthlyLinkQuota: 1000,
     apiAccess: true,
     mcpAccess: true,
     customDomains: 1,
@@ -36,7 +37,6 @@ export const PLANS: Record<Plan, Entitlements> = {
     maxBioPages: 3,
   },
   PRO: {
-    monthlyLinkQuota: 7500,
     apiAccess: true,
     mcpAccess: true,
     customDomains: 5,

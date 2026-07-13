@@ -37,6 +37,13 @@ export interface RefillChargeParams {
   customerId: string;
   cents: number;
   idempotencyKey: string;
+  /**
+   * The saved card to charge. Off-session PaymentIntents should name an explicit
+   * payment method rather than rely on implicit resolution — Checkout attaches
+   * the card to the subscription, so the customer's default may not be set until
+   * handleCheckoutCompleted mirrors it into invoice_settings.
+   */
+  paymentMethodId?: string | undefined;
 }
 
 /**
@@ -48,7 +55,7 @@ export interface RefillChargeParams {
 export async function chargeRefillPack(
   params: RefillChargeParams,
 ): Promise<Stripe.PaymentIntent> {
-  const { stripe, customerId, cents, idempotencyKey } = params;
+  const { stripe, customerId, cents, idempotencyKey, paymentMethodId } = params;
   return stripe.paymentIntents.create(
     {
       amount: cents,
@@ -56,6 +63,7 @@ export async function chargeRefillPack(
       customer: customerId,
       off_session: true,
       confirm: true,
+      ...(paymentMethodId ? { payment_method: paymentMethodId } : {}),
     },
     { idempotencyKey },
   );
