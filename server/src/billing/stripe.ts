@@ -3,8 +3,12 @@ import { env } from "../utils/env";
 import { logger } from "../utils/logger";
 
 // Single pinned Stripe API version for the server AND scripts/stripe-sync.ts —
-// objects created by the sync and events parsed by the server must agree.
-export const STRIPE_API_VERSION = "2025-06-01.basil" as Stripe.LatestApiVersion;
+// objects created by the sync and events parsed by the server must agree. This
+// is the Basil GA release: the code reads item-level subscription period fields
+// (a Basil change). ("2025-06-01.basil" is NOT a real Stripe version — the API
+// rejects it with 400.) The SDK's own types are acacia, so the period-field
+// reads are cast; the runtime version here is what actually shapes responses.
+export const STRIPE_API_VERSION = "2025-03-31.basil" as Stripe.LatestApiVersion;
 
 let stripeInstance: Stripe | null = null;
 let stripeInit = false;
